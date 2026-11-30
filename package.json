@@ -1,0 +1,69 @@
+{
+  "name": "resbot-md",
+  "version": "5.5.1",
+  "description": "Powerful WhatsApp Bot Script with Plugin Base",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "resetdb": "node lib/resetdb.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@zapo-js/store-sqlite": "^1.3.0",
+    "api-autoresbot": "^1.0.6",
+    "archiver": "^7.0.1",
+    "axios": "0.21.4",
+    "better-sqlite3": "^12.8.0",
+    "btch-downloader": "^2.8.2",
+    "chalk": "^5.6.2",
+    "cheerio": "^1.1.2",
+    "chokidar": "^4.0.3",
+    "date-fns": "^4.1.0",
+    "express": "^5.2.1",
+    "extract-zip": "^2.0.1",
+    "fast-levenshtein": "^3.0.0",
+    "figlet": "^1.8.0",
+    "file-type": "^16.5.3",
+    "fluent-ffmpeg": "^2.1.3",
+    "follow-redirects": "^1.15.11",
+    "form-data": "^4.0.1",
+    "fs-extra": "^11.3.0",
+    "jimp": "^1.6.0",
+    "jsqr": "^1.4.0",
+    "moment": "^2.30.1",
+    "moment-timezone": "^0.5.46",
+    "node-fetch": "^2.7.0",
+    "node-schedule": "^2.1.1",
+    "node-webpmux": "^3.2.0",
+    "pino": "^9.4.0",
+    "qrcode": "^1.5.4",
+    "qrcode-reader": "^1.0.4",
+    "qrcode-terminal": "^0.12.0",
+    "sharp": "0.33.4",
+    "uuid": "^11.1.0",
+    "wa-sticker-formatter": "^4.4.4",
+    "wa-store-migrate": "^0.1.1",
+    "whois": "^2.14.2",
+    "winston": "^3.17.0",
+    "winston-daily-rotate-file": "^5.0.0",
+    "ws": "^8.21.3",
+    "yt-search": "^2.12.1",
+    "zapo-js": "^1.12.1"
+  },
+  "allowScripts": {
+    "better-sqlite3": true,
+    "sharp": true,
+    "protobufjs": true,
+    "zapo-js": true
+  },
+  "overrides": {
+    "sharp": "0.33.4"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "type": "module",
+  "author": "Autoresbot",
+  "license": "ISC"
+}

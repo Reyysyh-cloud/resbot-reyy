@@ -1,0 +1,35 @@
+const TEKS_VITUR_BARU = `┏━『 *VITUR BARU* 』
+┃
+┣⌬ *Fitur*
+┣⌬ .cek — cek kualitas video
+┣⌬ .sa — stiker bersuara (maks 30 detik)
+┣⌬ .amfinder — cari preset TikTok, YouTube, saluran
+┣⌬ .antikudeta — proteksi admin grup
+┃
+┣⌬ *Game*
+┣⌬ .tebakblur — tebak gambar buram
+┣⌬ .tebakpuzzle — tebak gambar yang diacak
+┣⌬ .tebakemoji — tebak arti dari emoji
+┣⌬ .susunkata — susun huruf jadi kata
+┣⌬ .game / .games — buka menu game
+┃
+┣⌬ *Owner*
+┣⌬ .accall — aktifkan semua grup
+┣⌬ .dellimit — kurangi limit user
+┣⌬ .listlimit — daftar limit semua user
+┣⌬ .ceklimit — cek limit satu user
+┣⌬ .updatebot — kirim info update ke user
+┣⌬ .ajakgrup — kirim link grup ke user
+┗━━━━━━━◧`;
+
+async function handle(sock, messageInfo) {
+  const { remoteJid, message } = messageInfo;
+  return await sock.sendMessage(remoteJid, { text: TEKS_VITUR_BARU }, { quoted: message });
+}
+
+export default {
+  handle,
+  Commands: ['vitur'],
+  OnlyPremium: false,
+  OnlyOwner: false,
+};
