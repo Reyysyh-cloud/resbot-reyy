@@ -237,6 +237,9 @@ export async function handle(sock, m) {
     if (!dirs.length) throw new Error('Extract gagal');
 
     fs.writeFileSync(lockFile, 'updating');
+    if (String(jid).endsWith('@g.us')) {
+      fs.writeFileSync(path.join(cwd, 'restaring.txt'), jid + '\n', 'utf8');
+    }
 
     await sock.sendMessage(jid, {
       text: `✅ File update sudah siap\n🔄 Restarting untuk apply update...`,
