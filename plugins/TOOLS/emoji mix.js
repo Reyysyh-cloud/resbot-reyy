@@ -20,7 +20,7 @@ async function handle(sock, messageInfo) {
       react: { text: "⏰", key: message.key },
     });
 
-    const apiKey = "AIzaSyACvEq5cnT7AcHpDdj64SE3TJZRhW-iHuo";
+    const apiKey = process.env.GOOGLE_API_KEY || "";
     const query = `${encodeURIComponent(emoji1)}_${encodeURIComponent(emoji2)}`;
     const apiUrl = `https://tenor.googleapis.com/v2/featured?key=${apiKey}&client_key=emoji_kitchen_funbox&q=${query}&collection=emoji_kitchen_v6&contentfilter=high`;
 
