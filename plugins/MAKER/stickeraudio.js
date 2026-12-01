@@ -36,6 +36,46 @@ const DURASI_MAKS = 30;
 
 const GAMBAR_ANIMASI = true;
 
+// Video di atas batas ini otomatis dikecilkan dulu (tetap dengan suaranya)
+const BATAS_VIDEO_BYTES = 1024 * 1024;
+
+function kompresVideo(inputPath) {
+  const out = fileSementara('mp4');
+  return new Promise((resolve, reject) => {
+    ff(inputPath)
+      .outputOptions([
+        '-t',
+        String(DURASI_MAKS),
+        '-vf',
+        "scale='min(360,iw)':-2",
+        '-c:v',
+        'libx264',
+        '-preset',
+        'veryfast',
+        '-crf',
+        '32',
+        '-maxrate',
+        '200k',
+        '-bufsize',
+        '400k',
+        '-c:a',
+        'aac',
+        '-b:a',
+        '32k',
+        '-ac',
+        '1',
+        '-movflags',
+        '+faststart',
+      ])
+      .on('error', (err) => {
+        hapus(out);
+        reject(err);
+      })
+      .on('end', () => resolve(out))
+      .save(out);
+  });
+}
+
 function fileSementara(ext) {
   return path.join(os.tmpdir(), `sa_${crypto.randomBytes(6).toString('hex')}.${ext}`);
 }
@@ -362,6 +402,12 @@ async function handle(sock, messageInfo) {
   const teks = String(content || '').trim();
   const user = senderLid || sender;
 
+  // Folder sementara (tmp/sistem) kadang belum ada di panel; ffmpeg gagal kalau folder hilang
+  try {
+    fs.mkdirSync(os.tmpdir(), { recursive: true });
+  } catch {
+  }
+
   if (teks.toLowerCase() === 'batal') {
     const ada = ambilPilihan(remoteJid, user);
     hapusPilihan(remoteJid, user);
@@ -416,10 +462,16 @@ async function handle(sock, messageInfo) {
           : downloadMedia(message);
 
     const jenisVisual = namaVisual(mode.visual.jenis);
-    const visualPath = await langkah(`unduh ${jenisVisual}`, 60_000, async () =>
+    let visualPath = await langkah(`unduh ${jenisVisual}`, 60_000, async () =>
       pathMedia(await unduh(mode.visual.asal, mode.visual.media), jenisVisual),
     );
     sampah.push(visualPath);
+
+    if (mode.visual.jenis === 'video' && fs.statSync(visualPath).size > BATAS_VIDEO_BYTES) {
+      const kecil = await langkah('kompres video', 90_000, () => kompresVideo(visualPath));
+      sampah.push(kecil);
+      visualPath = kecil;
+    }
 
     let audioPath;
     if (mode.suara.asal === 'visual') {

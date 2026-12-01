@@ -14,7 +14,7 @@ async function tambahAllMember(sock, messageInfo) {
   const jumlah = parseInt(String(content || '').trim().split(/\s+/)[1], 10);
   if (isNaN(jumlah) || jumlah <= 0) {
     return balas(
-      `⚠️ _Jumlah limit harus berupa angka positif_\n\n_Contoh: *${prefix + command} allmember 5*_`,
+      `⚠️ _Jumlah limit harus berupa angka positif_\n\n_Format: *${prefix + command} allmember <jumlah>*_\n_Ganti <jumlah> dengan angka limit yang mau ditambah._`,
     );
   }
 
@@ -58,7 +58,7 @@ async function handle(sock, messageInfo) {
       `_⚠️ Format: *${prefix + command} tag 30*_\n\n` +
       `_💬 Contoh: *${prefix + command} @tag 50*_\n` +
       `_💬 Contoh: *${prefix + command} me 100*_\n` +
-      `_💬 Contoh: *${prefix + command} allmember 5* (semua member grup ini)_\n\n` +
+      `_💬 Format: *${prefix + command} allmember <jumlah>* (semua member grup ini)_\n\n` +
       `_me = menambahkan limit ke akun Anda sendiri_`;
     return sock.sendMessage(remoteJid, { text: tex }, { quoted: message });
   }
