@@ -23,16 +23,23 @@ async function tambahAllMember(sock, messageInfo) {
     const { set } = idAnggotaGrup(meta);
     if (set.size === 0) return balas('⚠️ _Data anggota grup belum tersedia, coba lagi sebentar._');
 
-    const semua = getDb()
-      .prepare('SELECT id, username, aliases, limit_count FROM users')
-      .all();
+    const db = getDb();
+    const semua = db.prepare('SELECT id, username, aliases, limit_count FROM users').all();
     const target = semua.filter((u) => anggotaGrup(u, set));
 
-    for (const u of target) {
-      await updateUser(u.id, { limit: (Number(u.limit_count) || 0) + jumlah });
-    }
+    // Update langsung ke baris database (by id), supaya tidak nyasar lewat pencarian user
+    const tulis = db.prepare('UPDATE users SET limit_count = ?, updated_at = ? WHERE id = ?');
+    const sekarang = new Date().toISOString();
+    const hasil = db.transaction(() => {
+      let berhasil = 0;
+      for (const u of target) {
+        const info = tulis.run(Math.max(0, (Number(u.limit_count) || 0) + jumlah), sekarang, u.id);
+        if (info.changes > 0) berhasil += 1;
+      }
+      return berhasil;
+    })();
 
-    return balas(`✅ _Limit ${jumlah} ditambahkan ke ${target.length} member grup ini._`);
+    return balas(`✅ _Limit ${jumlah} ditambahkan ke ${hasil} member grup ini._`);
   } catch (error) {
     console.error('Error addlimit allmember:', error);
     return balas('❌ _Gagal menambah limit member grup._');
