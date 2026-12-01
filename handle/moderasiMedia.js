@@ -18,6 +18,8 @@ const JENIS_TEKS = { sticker: 'stiker', image: 'foto' };
 async function periksaMedia(message) {
   let namaFile = null;
   try {
+    // Folder tmp kadang hilang di panel, dan itu membuat unduhan gagal dengan ENOENT.
+    await fs.promises.mkdir(path.join(process.cwd(), 'tmp'), { recursive: true });
     namaFile = await downloadMedia(message);
     if (!namaFile) {
       console.log('[ANTIMEDIA] gagal unduh media (nama file kosong)');
