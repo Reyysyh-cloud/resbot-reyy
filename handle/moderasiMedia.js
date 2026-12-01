@@ -7,27 +7,22 @@ import {
   ambilHash,
   cariHasil,
   moderasiAktif,
-  periksaBuffer,
+  periksaGambar,
   simpanHasil,
 } from '../lib/moderasiMedia.js';
 
-const JENIS_TEKS = { sticker: 'stiker', audio: 'VN' };
-const ALASAN_TEKS = {
-  jomok: 'konten jomok',
-  desah: 'suara desah',
-};
+// Saat ini hanya stiker (gambar) yang dicek. VN/audio belum didukung layanan ini.
+const JENIS_TEKS = { sticker: 'stiker' };
 
-// Unduh media pesan, periksa lewat layanan klasifikasi, lalu hapus file sementaranya.
-async function periksaMedia(message, media) {
+// Unduh stiker, periksa lewat check_nsfw, lalu hapus file sementaranya.
+async function periksaMedia(message) {
   let namaFile = null;
   try {
     namaFile = await downloadMedia(message);
     if (!namaFile) return null;
-
-    const buffer = await fs.promises.readFile(path.join(process.cwd(), 'tmp', namaFile));
-    return await periksaBuffer(buffer, media.mediaType, media.mediaMessage?.mimetype || '');
+    return await periksaGambar(path.join(process.cwd(), 'tmp', namaFile));
   } catch (error) {
-    console.warn('[MODERASI] gagal membaca media:', error?.message || error);
+    console.warn('[ANTIMEDIA] gagal membaca stiker:', error?.message || error);
     return null;
   } finally {
     if (namaFile) {
@@ -35,6 +30,10 @@ async function periksaMedia(message, media) {
     }
   }
 }
+
+const ALASAN_TEKS = {
+  jomok: 'konten jomok',
+};
 
 async function process(sock, messageInfo) {
   const { remoteJid, isGroup, sender, senderLid, id, message } = messageInfo;
@@ -53,7 +52,7 @@ async function process(sock, messageInfo) {
     let hasil = cariHasil(hash);
 
     if (!hasil) {
-      hasil = await periksaMedia(message, media);
+      hasil = await periksaMedia(message);
       if (!hasil) return true;
       simpanHasil(hash, hasil.flagged, hasil.kategori);
     }
@@ -71,10 +70,9 @@ async function process(sock, messageInfo) {
       });
 
     const nama = `@${String(sender || '').split('@')[0]}`;
-    const jenis = JENIS_TEKS[media.mediaType];
     const alasan = ALASAN_TEKS[hasil.kategori] || 'konten dewasa';
     await sock.sendMessage(remoteJid, {
-      text: `⚠️ ${nama}, ${jenis} ini mengandung ${alasan} sehingga dilarang di grup ini dan sudah dihapus.`,
+      text: `⚠️ ${nama}, stiker ini mengandung ${alasan} sehingga dilarang di grup ini dan sudah dihapus.`,
       mentions: sender ? [sender] : [],
     });
 
