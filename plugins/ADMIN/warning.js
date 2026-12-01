@@ -2,9 +2,22 @@ const batasPeringatan = 3;
 
 import mess from "../../strings.js";
 import { getGroupMetadata } from "../../lib/cache.js";
+import { findGroup, updateGroup } from "../../lib/group.js";
 import { sendMessageWithMention, determineUser } from "../../lib/utils.js";
 
-const warningList = {};
+// Peringatan disimpan di data grup (tidak hilang saat bot restart)
+async function ambilPeringatan(remoteJid) {
+  const data = await findGroup(remoteJid);
+  const daftar = data?.fitur?.peringatan;
+  return {
+    daftar: daftar && typeof daftar === "object" ? { ...daftar } : {},
+    aturan: String(data?.fitur?.aturan || "").trim(),
+  };
+}
+
+async function simpanPeringatan(remoteJid, daftar) {
+  await updateGroup(remoteJid, { fitur: { peringatan: daftar } });
+}
 
 async function handle(sock, messageInfo) {
   const {
@@ -37,8 +50,10 @@ async function handle(sock, messageInfo) {
     return;
   }
 
+  const { daftar, aturan } = await ambilPeringatan(remoteJid);
+
   if (command === "debugwarn") {
-    console.log("🔧 Debug warningList:", warningList);
+    console.log("🔧 Debug peringatan grup:", daftar);
     return await sock.sendMessage(
       remoteJid,
       {
@@ -53,10 +68,10 @@ async function handle(sock, messageInfo) {
     let mentions = [];
     let found = false;
 
-    for (const user in warningList) {
-      if (warningList[user] > 0) {
+    for (const user in daftar) {
+      if (daftar[user] > 0) {
         warningText += `👤 @${user.split("@")[0]}: ${
-          warningList[user]
+          daftar[user]
         }/${batasPeringatan} peringatan\n`;
         mentions.push(user);
         found = true;
@@ -90,8 +105,9 @@ async function handle(sock, messageInfo) {
       );
     }
 
-    if (warningList[userToDelete]) {
-      delete warningList[userToDelete];
+    if (daftar[userToDelete]) {
+      delete daftar[userToDelete];
+      await simpanPeringatan(remoteJid, daftar);
       await sendMessageWithMention(
         sock,
         remoteJid,
@@ -126,31 +142,33 @@ async function handle(sock, messageInfo) {
     }
 
     const whatsappJid = userToWarn;
+    const nama = whatsappJid.split("@")[0];
+    const blokAturan = aturan
+      ? `\n\n📜 *Aturan grup:*\n${aturan}`
+      : "";
 
     try {
-      warningList[whatsappJid] = (warningList[whatsappJid] || 0) + 1;
+      daftar[whatsappJid] = (daftar[whatsappJid] || 0) + 1;
 
-      if (warningList[whatsappJid] >= batasPeringatan) {
+      if (daftar[whatsappJid] >= batasPeringatan) {
+        delete daftar[whatsappJid];
+        await simpanPeringatan(remoteJid, daftar);
         await sendMessageWithMention(
           sock,
           remoteJid,
-          `❌ _@${
-            whatsappJid.split("@")[0]
-          } telah mencapai batas peringatan dan akan dikeluarkan dari grup._`,
+          `❌ _@${nama} telah mencapai batas peringatan (${batasPeringatan}x) dan dikeluarkan dari grup._`,
           message,
           senderType
         );
         await sock.groupParticipantsUpdate(remoteJid, [whatsappJid], "remove");
-        delete warningList[whatsappJid];
         return;
       }
 
+      await simpanPeringatan(remoteJid, daftar);
       await sendMessageWithMention(
         sock,
         remoteJid,
-        `⚠️ @${whatsappJid.split("@")[0]} telah diperingati (${
-          warningList[whatsappJid]
-        }/${batasPeringatan})`,
+        `⚠️ @${nama} telah diperingati (${daftar[whatsappJid]}/${batasPeringatan})${blokAturan}`,
         message,
         senderType
       );
@@ -158,9 +176,7 @@ async function handle(sock, messageInfo) {
       await sendMessageWithMention(
         sock,
         remoteJid,
-        `❌ _Tidak dapat memberikan warning ke nomor_ @${
-          whatsappJid.split("@")[0]
-        }`,
+        `❌ _Tidak dapat memberikan warning ke nomor_ @${nama}`,
         message,
         senderType
       );

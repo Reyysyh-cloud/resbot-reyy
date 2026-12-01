@@ -6,6 +6,9 @@ export const TEKS_VITUR_BARU = `┏━『 *VITUR BARU* 』
 ┣⌬ .amfinder — cari preset TikTok, YouTube, saluran
 ┣⌬ .antikudeta — proteksi admin grup
 ┣⌬ .antimedia — hapus otomatis stiker dan foto jomok (admin grup)
+┣⌬ .aturan — lihat aturan grup
+┣⌬ .aturan set <teks> — atur aturan grup (admin)
+┣⌬ .warn @user — beri peringatan, 3x dikeluarkan dari grup
 ┃
 ┣⌬ *Game*
 ┣⌬ .tebakblur — tebak gambar buram
