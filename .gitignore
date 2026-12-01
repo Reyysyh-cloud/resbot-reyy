@@ -1,0 +1,10 @@
+node_modules/
+config.js
+local.config.js
+database/bot.db
+database/bot.db-shm
+database/bot.db-wal
+session/
+tmp/
+logs/
+*.log

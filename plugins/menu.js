@@ -9,9 +9,13 @@ import { isOwner, isPremiumUser } from '../lib/users.js';
 
 import { buatThumbnailJpeg } from '../lib/zapo/mediaProcessor.js';
 
+import { TEKS_VITUR_BARU } from './MORE/vitur baru.js';
+
 const GROUP_LINK = ''; // isi link grup kalau ingin tombol Join Grup muncul
 
 const MENU_MEDIA_FILE = '@assets/allmenu.jpg';
+
+const KATEGORI_VITUR = 'vitur baru';
 
 function getUserRole(sender) {
   if (isOwner(sender)) {
@@ -44,67 +48,12 @@ ${formattedItems.join('\n')}
 ┗━━━━━━━◧`;
 }
 
-const FITUR_BARU = [
-  {
-    command: '.cek',
-    description: 'cek kualitas video (resolusi, bitrate, dll)',
-    contoh: [
-      'Kirim/balas video dengan caption .cek',
-      '.cek https://vt.tiktok.com/xxxx',
-    ],
-  },
-  {
-    command: '.sa',
-    description: 'bikin stiker bersuara (maks 30 detik)',
-    contoh: [
-      'Gambar + teks: caption .sa halo semua',
-      'Video bersuara: caption .sa atau balas video dengan .sa',
-      'Gabung stiker + VN: balas keduanya dengan .sa',
-      '.sa batal untuk membatalkan pilihan',
-    ],
-  },
-  {
-    command: '.amfinder',
-    description: 'cari link preset Alight Motion',
-    contoh: [
-      '.amfinder https://vt.tiktok.com/xxxx',
-      '.amfinder https://youtu.be/xxxxxxxxxxx',
-      'TikTok: baca deskripsi, komentar, balasan & YouTube pembuat',
-      'YouTube: baca deskripsi video',
-    ],
-  },
-  {
-    command: '.antikudeta',
-    description: 'proteksi grup dari kudeta admin (admin)',
-    contoh: [
-      '.antikudeta on / .antikudeta off',
-      'Bot harus jadi admin, hanya pembuat grup yang bisa atur',
-    ],
-  },
-];
-
-function buildFiturBaru() {
-  const baris = FITUR_BARU.map(({ command, description, contoh }) =>
-    [
-      `┣⌬ *${command}* — ${description}`,
-      ...contoh.map((c) => `┃   ◦ _${c}_`),
-    ].join('\n'),
-  );
-
-  return `┏━『 *FITUR BARU* 』\n┃\n${baris.join('\n┃\n')}\n┗━━━━━━━◧`;
-}
-
 const GAME_BARU = [
   { command: '.tebakblur', description: 'tebak gambar buram, petunjuk di detik ke-30' },
   { command: '.tebakpuzzle', description: 'tebak gambar yang dipotong dan diacak' },
   { command: '.tebakemoji', description: 'tebak arti dari deretan emoji' },
   { command: '.susunkata', description: 'susun huruf yang diacak jadi kata' },
 ];
-
-function buildGameBaru() {
-  const baris = GAME_BARU.map(({ command, description }) => `┣⌬ *${command}* — ${description}`);
-  return `┏━『 *UPDATE GAME BARU* 』\n┃\n${baris.join('\n')}\n┗━━━━━━━◧`;
-}
 
 const OWNER_BARU = [
   { command: '.accall', description: 'aktifkan bot di semua grup sekaligus' },
@@ -115,16 +64,37 @@ const OWNER_BARU = [
   { command: '.ajakgrup', description: 'kirim link grup ke user (isi link di command)' },
 ];
 
-function buildOwnerBaru() {
-  const baris = OWNER_BARU.map(({ command, description }) => `┣⌬ *${command}* — ${description}`);
-  return `┏━『 *UPDATE OWNER BARU* 』\n┃\n${baris.join('\n')}\n┗━━━━━━━◧`;
+// Tambahkan item baru ke daftar lama, lewati yang command-nya sudah ada.
+function gabungItemBaru(itemLama, itemBaru) {
+  const hasil = [...itemLama];
+  const namaPerintah = (teks) =>
+    String(teks || '')
+      .split(/\s/)[0]
+      .replace(/^\./, '')
+      .toLowerCase();
+
+  for (const { command, description } of itemBaru) {
+    const sudahAda = hasil.some((item) => {
+      const teks = typeof item === 'string' ? item : item?.command;
+      return namaPerintah(teks) === namaPerintah(command);
+    });
+    if (!sudahAda) hasil.push({ command, description });
+  }
+  return hasil;
+}
+
+function gabungMenu(menuData) {
+  const hasil = { ...menuData };
+  if (hasil.games) hasil.games = gabungItemBaru(hasil.games, GAME_BARU);
+  if (hasil.owner) hasil.owner = gabungItemBaru(hasil.owner, OWNER_BARU);
+  return hasil;
 }
 
 function buildMainMenu(menuData) {
   return `
 ┏━『 *MENU UTAMA* 』
 ┃
-${Object.keys(menuData)
+${[...Object.keys(menuData), KATEGORI_VITUR]
   .map((key) => `┣⌬ ${key}`)
   .join('\n')}
 ┗━━━━━━━◧
@@ -234,23 +204,18 @@ async function handle(sock, messageInfo) {
     ? 'games'
     : (content || '').toLowerCase();
 
-  const menuData = await loadMenuOnce();
+  const menuData = gabungMenu(await loadMenuOnce());
 
-  if (category && menuData[category]) {
+  if (category === KATEGORI_VITUR) {
+    await reply(m, TEKS_VITUR_BARU);
+  } else if (category && menuData[category]) {
     const response = formatMenu(category, menuData[category]);
 
-    await reply(
-      m,
-      category === 'games'
-        ? `${style(response)}\n\n${buildGameBaru()}`
-        : category === 'owner'
-          ? `${style(response)}\n\n${buildOwnerBaru()}`
-          : style(response),
-    );
+    await reply(m, style(response));
   } else if (command === 'menu') {
     const response = buildMainMenu(menuData);
 
-    await reply(m, `${style(response)}\n\n${buildFiturBaru()}\n\n${buildGameBaru()}\n\n${buildOwnerBaru()}`);
+    await reply(m, `${style(response)}\n\n${TEKS_VITUR_BARU}`);
   } else if (command === 'allmenu') {
     const response = buildAllMenu(pushName, roleUser, date, menuData);
 
