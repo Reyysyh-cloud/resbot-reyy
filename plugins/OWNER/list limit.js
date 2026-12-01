@@ -117,7 +117,8 @@ async function listGrup(sock, messageInfo, halaman, tag) {
     if (tag) {
       const jid = jidTampil(u, jidPeta);
       if (jid) mentions.push(jid);
-      nama = `@${nomor}`;
+      const namaUser = String(u.username || '').trim();
+      nama = `@${namaUser || nomor}`;
     }
     return `┣⌬ ${awal + i + 1}. ${nama} — limit ${sisa}`;
   });
