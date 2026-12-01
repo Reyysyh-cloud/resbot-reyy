@@ -19,19 +19,19 @@ async function periksaMedia(message) {
   let namaFile = null;
   try {
     // Folder tmp kadang hilang di panel, dan itu membuat unduhan gagal dengan ENOENT.
-    await fs.promises.mkdir(path.join(process.cwd(), 'tmp'), { recursive: true });
+    await fs.promises.mkdir(path.resolve('tmp'), { recursive: true });
     namaFile = await downloadMedia(message);
     if (!namaFile) {
       console.log('[ANTIMEDIA] gagal unduh media (nama file kosong)');
       return null;
     }
-    return await periksaGambar(path.join(process.cwd(), 'tmp', namaFile));
+    return await periksaGambar(path.resolve('tmp', namaFile));
   } catch (error) {
     console.warn('[ANTIMEDIA] gagal membaca media:', error?.message || error);
     return null;
   } finally {
     if (namaFile) {
-      fs.promises.unlink(path.join(process.cwd(), 'tmp', namaFile)).catch(() => {});
+      fs.promises.unlink(path.resolve('tmp', namaFile)).catch(() => {});
     }
   }
 }
