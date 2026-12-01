@@ -11,8 +11,8 @@ import {
   simpanHasil,
 } from '../lib/moderasiMedia.js';
 
-// Saat ini hanya stiker (gambar) yang dicek. VN/audio belum didukung layanan ini.
-const JENIS_TEKS = { sticker: 'stiker' };
+// Stiker dan foto dicek. Video dan VN/audio belum didukung layanan ini.
+const JENIS_TEKS = { sticker: 'stiker', image: 'foto' };
 
 // Unduh stiker, periksa lewat check_nsfw, lalu hapus file sementaranya.
 async function periksaMedia(message) {
@@ -72,7 +72,7 @@ async function process(sock, messageInfo) {
     const nama = `@${String(sender || '').split('@')[0]}`;
     const alasan = ALASAN_TEKS[hasil.kategori] || 'konten dewasa';
     await sock.sendMessage(remoteJid, {
-      text: `⚠️ ${nama}, stiker ini mengandung ${alasan} sehingga dilarang di grup ini dan sudah dihapus.`,
+      text: `⚠️ ${nama}, ${JENIS_TEKS[media.mediaType]} ini mengandung ${alasan} sehingga dilarang di grup ini dan sudah dihapus.`,
       mentions: sender ? [sender] : [],
     });
 

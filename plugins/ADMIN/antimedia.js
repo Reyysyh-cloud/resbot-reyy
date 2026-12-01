@@ -49,7 +49,7 @@ async function handle(sock, messageInfo) {
 
     return await balas(
       `🛡️ *ANTIMEDIA* — ${aktif ? 'aktif 🟢' : 'nonaktif 🔴'}\n\n` +
-        `Stiker yang berisi konten jomok otomatis dihapus, dan pengirimnya diberi peringatan.\n\n` +
+        `Stiker dan foto yang berisi konten jomok otomatis dihapus, dan pengirimnya diberi peringatan.\n\n` +
         `• *${prefix + command} on* — aktifkan\n` +
         `• *${prefix + command} off* — nonaktifkan`,
     );

@@ -5,7 +5,7 @@ export const TEKS_VITUR_BARU = `┏━『 *VITUR BARU* 』
 ┣⌬ .sa — stiker bersuara (maks 30 detik)
 ┣⌬ .amfinder — cari preset TikTok, YouTube, saluran
 ┣⌬ .antikudeta — proteksi admin grup
-┣⌬ .antimedia — hapus otomatis stiker jomok (admin grup)
+┣⌬ .antimedia — hapus otomatis stiker dan foto jomok (admin grup)
 ┃
 ┣⌬ *Game*
 ┣⌬ .tebakblur — tebak gambar buram
