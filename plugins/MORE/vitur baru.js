@@ -1,10 +1,11 @@
-const TEKS_VITUR_BARU = `┏━『 *VITUR BARU* 』
+export const TEKS_VITUR_BARU = `┏━『 *VITUR BARU* 』
 ┃
 ┣⌬ *Fitur*
 ┣⌬ .cek — cek kualitas video
 ┣⌬ .sa — stiker bersuara (maks 30 detik)
 ┣⌬ .amfinder — cari preset TikTok, YouTube, saluran
 ┣⌬ .antikudeta — proteksi admin grup
+┣⌬ .antimedia — hapus otomatis stiker/VN jomok atau desah (admin grup)
 ┃
 ┣⌬ *Game*
 ┣⌬ .tebakblur — tebak gambar buram
@@ -20,6 +21,7 @@ const TEKS_VITUR_BARU = `┏━『 *VITUR BARU* 』
 ┣⌬ .ceklimit — cek limit satu user
 ┣⌬ .updatebot — kirim info update ke user
 ┣⌬ .ajakgrup — kirim link grup ke user
+┣⌬ .upch — upload VN ke saluran (reply audio)
 ┗━━━━━━━◧`;
 
 async function handle(sock, messageInfo) {
