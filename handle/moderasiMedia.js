@@ -37,7 +37,7 @@ async function periksaMedia(message) {
 }
 
 const ALASAN_TEKS = {
-  jomok: 'konten jomok',
+  jomok: 'konten jomok, pornografi, dan hal lain yang tidak senonoh',
 };
 
 async function process(sock, messageInfo) {
