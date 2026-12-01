@@ -9,6 +9,7 @@ export const TEKS_VITUR_BARU = `┏━『 *VITUR BARU* 』
 ┣⌬ .aturan — lihat aturan grup
 ┣⌬ .aturan set <teks> — atur aturan grup (admin)
 ┣⌬ .warn @user — beri peringatan, 3x dikeluarkan dari grup
+┣⌬ .jomok — balas stiker/foto yang lolos, lalu ketik ini (admin)
 ┃
 ┣⌬ *Game*
 ┣⌬ .tebakblur — tebak gambar buram
