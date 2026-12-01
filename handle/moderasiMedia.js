@@ -14,15 +14,18 @@ import {
 // Stiker dan foto dicek. Video dan VN/audio belum didukung layanan ini.
 const JENIS_TEKS = { sticker: 'stiker', image: 'foto' };
 
-// Unduh stiker, periksa lewat check_nsfw, lalu hapus file sementaranya.
+// Unduh stiker/foto, periksa lewat check_nsfw, lalu hapus file sementaranya.
 async function periksaMedia(message) {
   let namaFile = null;
   try {
     namaFile = await downloadMedia(message);
-    if (!namaFile) return null;
+    if (!namaFile) {
+      console.log('[ANTIMEDIA] gagal unduh media (nama file kosong)');
+      return null;
+    }
     return await periksaGambar(path.join(process.cwd(), 'tmp', namaFile));
   } catch (error) {
-    console.warn('[ANTIMEDIA] gagal membaca stiker:', error?.message || error);
+    console.warn('[ANTIMEDIA] gagal membaca media:', error?.message || error);
     return null;
   } finally {
     if (namaFile) {
@@ -37,23 +40,43 @@ const ALASAN_TEKS = {
 
 async function process(sock, messageInfo) {
   const { remoteJid, isGroup, sender, senderLid, id, message } = messageInfo;
-  if (!isGroup || !moderasiAktif()) return true;
+  if (!isGroup) return true;
 
   try {
-    if (isOwner(senderLid)) return true;
-
     const media = extractMedia(message);
+    if (media) {
+      console.log(`[ANTIMEDIA] media masuk: tipe=${media.mediaType} pengirim=${senderLid || sender}`);
+    }
+
+    if (!moderasiAktif()) {
+      if (media) console.log('[ANTIMEDIA] lewati: API key kosong');
+      return true;
+    }
+
+    if (isOwner(senderLid)) {
+      if (media) console.log('[ANTIMEDIA] lewati: pengirim owner');
+      return true;
+    }
+
     if (!media || !JENIS_TEKS[media.mediaType]) return true;
 
     const data = await findGroup(remoteJid);
-    if (!data?.fitur?.antimedia) return true;
+    if (!data?.fitur?.antimedia) {
+      console.log('[ANTIMEDIA] lewati: fitur antimedia nonaktif di grup ini');
+      return true;
+    }
 
     const hash = ambilHash(media.mediaMessage);
     let hasil = cariHasil(hash);
 
-    if (!hasil) {
+    if (hasil) {
+      console.log(`[ANTIMEDIA] hasil dari cache: flagged=${hasil.flagged}`);
+    } else {
       hasil = await periksaMedia(message);
-      if (!hasil) return true;
+      if (!hasil) {
+        console.log('[ANTIMEDIA] pengecekan gagal, pesan dibiarkan');
+        return true;
+      }
       simpanHasil(hash, hasil.flagged, hasil.kategori);
     }
 
