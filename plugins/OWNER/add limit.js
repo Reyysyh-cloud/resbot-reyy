@@ -1,14 +1,57 @@
 import { findUser, updateUser } from '../../lib/users.js';
 import { sendMessageWithMention } from '../../lib/utils.js';
+import { getGroupMetadata } from '../../lib/cache.js';
+import { getDb } from '../../lib/database.js';
+import { idAnggotaGrup, anggotaGrup } from './list limit.js';
+
+// Tambah limit ke semua member yang ada di grup ini saja: .addlimit allmember 5
+async function tambahAllMember(sock, messageInfo) {
+  const { remoteJid, message, content, prefix, command, isGroup } = messageInfo;
+  const balas = (text) => sock.sendMessage(remoteJid, { text }, { quoted: message });
+
+  if (!isGroup) return balas('⚠️ _Perintah ini hanya bisa dipakai di grup._');
+
+  const jumlah = parseInt(String(content || '').trim().split(/\s+/)[1], 10);
+  if (isNaN(jumlah) || jumlah <= 0) {
+    return balas(
+      `⚠️ _Jumlah limit harus berupa angka positif_\n\n_Contoh: *${prefix + command} allmember 5*_`,
+    );
+  }
+
+  try {
+    const meta = await getGroupMetadata(sock, remoteJid);
+    const { set } = idAnggotaGrup(meta);
+    if (set.size === 0) return balas('⚠️ _Data anggota grup belum tersedia, coba lagi sebentar._');
+
+    const semua = getDb()
+      .prepare('SELECT id, username, aliases, limit_count FROM users')
+      .all();
+    const target = semua.filter((u) => anggotaGrup(u, set));
+
+    for (const u of target) {
+      await updateUser(u.id, { limit: (Number(u.limit_count) || 0) + jumlah });
+    }
+
+    return balas(`✅ _Limit ${jumlah} ditambahkan ke ${target.length} member grup ini._`);
+  } catch (error) {
+    console.error('Error addlimit allmember:', error);
+    return balas('❌ _Gagal menambah limit member grup._');
+  }
+}
 
 async function handle(sock, messageInfo) {
   const { remoteJid, message, content, prefix, command, senderLid, senderType } = messageInfo;
+
+  if (String(content || '').trim().toLowerCase().split(/\s+/)[0] === 'allmember') {
+    return await tambahAllMember(sock, messageInfo);
+  }
 
   if (!content?.trim()) {
     const tex =
       `_⚠️ Format: *${prefix + command} tag 30*_\n\n` +
       `_💬 Contoh: *${prefix + command} @tag 50*_\n` +
-      `_💬 Contoh: *${prefix + command} me 100*_\n\n` +
+      `_💬 Contoh: *${prefix + command} me 100*_\n` +
+      `_💬 Contoh: *${prefix + command} allmember 5* (semua member grup ini)_\n\n` +
       `_me = menambahkan limit ke akun Anda sendiri_`;
     return sock.sendMessage(remoteJid, { text: tex }, { quoted: message });
   }

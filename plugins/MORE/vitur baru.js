@@ -18,6 +18,9 @@ export const TEKS_VITUR_BARU = `┏━『 *VITUR BARU* 』
 ┣⌬ .accall — aktifkan semua grup
 ┣⌬ .dellimit — kurangi limit user
 ┣⌬ .listlimit — daftar limit semua user
+┣⌬ .limitgrup — daftar limit member di grup ini saja
+┣⌬ .limitgrup tag — sama, tapi member di-tag
+┣⌬ .addlimit allmember 5 — tambah limit semua member grup ini
 ┣⌬ .ceklimit — cek limit satu user
 ┣⌬ .updatebot — kirim info update ke user
 ┣⌬ .ajakgrup — kirim link grup ke user
