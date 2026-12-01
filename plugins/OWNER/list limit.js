@@ -66,12 +66,13 @@ function cariKandidat(u, peta) {
   return [u.id, ...aliases];
 }
 
-function nomorTampil(u, peta) {
+// Nomor HP asli dari data grup, atau null kalau tidak diketahui
+function nomorHpGrup(u, peta) {
   for (const c of cariKandidat(u, peta)) {
     const nomor = peta.get(bagian(c));
     if (nomor) return nomor;
   }
-  return nomorUser(u);
+  return null;
 }
 
 function jidTampil(u, jidPeta) {
@@ -112,13 +113,13 @@ async function listGrup(sock, messageInfo, halaman, tag) {
   const awal = (halaman - 1) * PER_HALAMAN;
   const baris = rows.slice(awal, awal + PER_HALAMAN).map((u, i) => {
     const sisa = Math.min(Number(u.limit_count) || 0, LIMIT_MAKS);
-    const nomor = nomorTampil(u, peta);
+    const hp = nomorHpGrup(u, peta);
+    const nomor = hp || nomorUser(u);
     let nama = nomor;
-    if (tag) {
-      const jid = jidTampil(u, jidPeta);
-      if (jid) mentions.push(jid);
-      const namaUser = String(u.username || '').trim();
-      nama = `@${namaUser || nomor}`;
+    if (tag && hp) {
+      // Mention dengan JID nomor HP, supaya WhatsApp menampilkannya seperti tag biasa
+      mentions.push(`${hp}@s.whatsapp.net`);
+      nama = `@${hp}`;
     }
     return `┣⌬ ${awal + i + 1}. ${nama} — limit ${sisa}`;
   });
