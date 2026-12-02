@@ -29,6 +29,7 @@ export const TEKS_VITUR_BARU = `┏━『 *VITUR BARU* 』
 ┣⌬ .updatebot — kirim info update ke user
 ┣⌬ .ajakgrup — kirim link grup ke user
 ┣⌬ .upch — upload VN ke saluran (reply audio)
+┣⌬ .upstiker — upload stiker ke saluran, termasuk stiker bersuara (reply stiker + link/ID saluran)
 ┗━━━━━━━◧`;
 
 async function handle(sock, messageInfo) {
