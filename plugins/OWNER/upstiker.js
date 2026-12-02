@@ -1,16 +1,24 @@
 import fs from 'fs';
 import path from 'path';
+<<<<<<< HEAD
 import { createRequire } from 'module';
 import { randomBytes } from 'crypto';
 import { downloadQuotedMedia, extractMedia, getContextInfo } from '../../lib/utils.js';
 import { audioDariStiker, bersihkanAudio, MIME_AUDIO_STIKER } from '../../lib/stickerSuara.js';
 import { cariStikerSuara } from '../../lib/stickerAudioCache.js';
+=======
+import { downloadQuotedMedia, extractMedia, getContextInfo } from '../../lib/utils.js';
+>>>>>>> 3ec180577c3d8b50fa1218fb1f7fc9ac73d8b9e0
 
 const POLA_LINK = /whatsapp\.com\/channel\/([A-Za-z0-9]+)/i;
 const POLA_JID = /(\d+@newsletter)/i;
 
 const CONTOH =
+<<<<<<< HEAD
   '_Contoh:_\n_.upstiker https://whatsapp.com/channel/xxxxxxxxxxxx_\n_.upstiker 120363xxxxxxxxxxxx@newsletter_\n_.upstiker 120363xxxxxxxxxxxx@newsletter vn_ (paksa suara dikirim sebagai VN)';
+=======
+  '_Contoh:_\n_.upstiker https://whatsapp.com/channel/xxxxxxxxxxxx_\n_.upstiker 120363xxxxxxxxxxxx@newsletter_';
+>>>>>>> 3ec180577c3d8b50fa1218fb1f7fc9ac73d8b9e0
 
 function stikerAnimasi(buffer, mediaMessage) {
   if (mediaMessage?.isAnimated) return true;
@@ -20,6 +28,7 @@ function stikerAnimasi(buffer, mediaMessage) {
   return buffer.includes(Buffer.from('ANIM'));
 }
 
+<<<<<<< HEAD
 // Suara stiker bersuara: dari isi stiker yang di-reply, atau dari ingatan bot (handle/stickeraudio_ingat.js).
 function cariAudioStiker(remoteJid, media, ctx) {
   const dariQuote = audioDariStiker(media.mediaMessage);
@@ -174,6 +183,8 @@ async function kirimStikerSuaraLangsung(zapo, tujuan, { webp, animasi, bufferAud
   return zapo.newsletter.send(tujuan, pesan, sendOptions);
 }
 
+=======
+>>>>>>> 3ec180577c3d8b50fa1218fb1f7fc9ac73d8b9e0
 async function handle(sock, messageInfo) {
   const { remoteJid, message, fullText } = messageInfo;
   const balas = (text) => sock.sendMessage(remoteJid, { text }, { quoted: message });
@@ -182,8 +193,12 @@ async function handle(sock, messageInfo) {
     const newsletter = sock.zapo?.newsletter;
     if (!newsletter) return balas('❌ _Fitur saluran tidak tersedia di koneksi bot ini._');
 
+<<<<<<< HEAD
     const ctx = getContextInfo(message);
     const quoted = ctx?.quotedMessage;
+=======
+    const quoted = getContextInfo(message)?.quotedMessage;
+>>>>>>> 3ec180577c3d8b50fa1218fb1f7fc9ac73d8b9e0
     const media = quoted ? extractMedia(quoted) : null;
     if (!media || media.mediaType !== 'sticker') {
       return balas(
@@ -197,8 +212,11 @@ async function handle(sock, messageInfo) {
     if (!link && !jidLangsung) {
       return balas(`⚠️ _Link atau ID saluran tidak valid._\n\n${CONTOH}`);
     }
+<<<<<<< HEAD
     const sisaTeks = teks.replace(POLA_LINK, ' ').replace(POLA_JID, ' ');
     const paksaVn = /\bvn\b/i.test(sisaTeks);
+=======
+>>>>>>> 3ec180577c3d8b50fa1218fb1f7fc9ac73d8b9e0
 
     await sock.sendMessage(remoteJid, { react: { text: '⏰', key: message.key } });
 
@@ -222,6 +240,7 @@ async function handle(sock, messageInfo) {
     if (!namaFile) return balas('❌ _Gagal mengunduh stiker yang di-reply._');
 
     const filePath = path.join(process.cwd(), 'tmp', namaFile);
+<<<<<<< HEAD
     let webp;
     try {
       webp = fs.readFileSync(filePath);
@@ -272,6 +291,26 @@ async function handle(sock, messageInfo) {
 
     const nama = namaSaluran ? ` ${namaSaluran}` : '';
     return balas(`✅ _Stiker berhasil diunggah ke saluran${nama}._${catatan}`);
+=======
+    try {
+      const buffer = fs.readFileSync(filePath);
+      const animasi = stikerAnimasi(buffer, media.mediaMessage);
+      const isi = { type: 'sticker', media: buffer, mimetype: 'image/webp' };
+
+      try {
+        await newsletter.send(tujuan, animasi ? { ...isi, isAnimated: true } : isi);
+      } catch (err) {
+        // Kalau flag animasi ditolak, kirim ulang tanpa flag.
+        if (!animasi) throw err;
+        console.warn('[UPSTIKER] Kirim dengan isAnimated gagal, coba tanpa flag:', err.message);
+        await newsletter.send(tujuan, isi);
+      }
+    } finally {
+      fs.promises.unlink(filePath).catch(() => {});
+    }
+
+    return balas(`✅ _Stiker berhasil diunggah ke saluran ${namaSaluran}._`.replace(' ._', '._'));
+>>>>>>> 3ec180577c3d8b50fa1218fb1f7fc9ac73d8b9e0
   } catch (error) {
     console.error('Error upstiker:', error?.message || error);
     return balas(`❌ _Gagal mengunggah stiker ke saluran._\n${error?.message || ''}`);
