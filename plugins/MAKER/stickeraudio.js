@@ -31,8 +31,12 @@ import { fieldMedia, kirimStikerSuara, MIME_AUDIO_STIKER as MIME_AUDIO } from '.
 ff.setFfmpegPath(ffmpegPath);
 
 const webp = webpmux.default || webpmux;
+
 const DURASI_MAKS = 30;
+
 const GAMBAR_ANIMASI = true;
+
+// Video di atas batas ini otomatis dikecilkan dulu (tetap dengan suaranya)
 const BATAS_VIDEO_BYTES = 1024 * 1024;
 
 function kompresVideo(inputPath) {
@@ -40,12 +44,33 @@ function kompresVideo(inputPath) {
   return new Promise((resolve, reject) => {
     ff(inputPath)
       .outputOptions([
-        '-t', String(DURASI_MAKS), '-vf', "scale='min(360,iw)':-2",
-        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '32',
-        '-maxrate', '200k', '-bufsize', '400k', '-c:a', 'aac',
-        '-b:a', '32k', '-ac', '1', '-movflags', '+faststart',
+        '-t',
+        String(DURASI_MAKS),
+        '-vf',
+        "scale='min(360,iw)':-2",
+        '-c:v',
+        'libx264',
+        '-preset',
+        'veryfast',
+        '-crf',
+        '32',
+        '-maxrate',
+        '200k',
+        '-bufsize',
+        '400k',
+        '-c:a',
+        'aac',
+        '-b:a',
+        '32k',
+        '-ac',
+        '1',
+        '-movflags',
+        '+faststart',
       ])
-      .on('error', (err) => { hapus(out); reject(err); })
+      .on('error', (err) => {
+        hapus(out);
+        reject(err);
+      })
       .on('end', () => resolve(out))
       .save(out);
   });
@@ -58,7 +83,10 @@ function fileSementara(ext) {
 function hapus(...files) {
   for (const f of files) {
     if (typeof f !== 'string') continue;
-    try { fs.unlinkSync(f); } catch {}
+    try {
+      fs.unlinkSync(f);
+    } catch {
+    }
   }
 }
 
@@ -66,6 +94,7 @@ function ekstrakAudio(inputPath, label) {
   const out = fileSementara('ogg');
   let durasiInput = 0;
   const bisu = () => new Error(`${label} tidak punya suara.`);
+
   return new Promise((resolve, reject) => {
     ff(inputPath, { timeout: 50 })
       .noVideo()
@@ -76,7 +105,9 @@ function ekstrakAudio(inputPath, label) {
       .duration(DURASI_MAKS)
       .format('ogg')
       .on('codecData', (data) => {
-        const [h = 0, m = 0, s = 0] = String(data?.duration || '0').split(':').map(Number);
+        const [h = 0, m = 0, s = 0] = String(data?.duration || '0')
+          .split(':')
+          .map(Number);
         durasiInput = h * 3600 + m * 60 + s;
       })
       .on('error', (err) => {
@@ -89,7 +120,10 @@ function ekstrakAudio(inputPath, label) {
           hapus(out);
           return reject(bisu());
         }
-        const seconds = Math.max(1, Math.round(durasiInput ? Math.min(durasiInput, DURASI_MAKS) : DURASI_MAKS));
+        const seconds = Math.max(
+          1,
+          Math.round(durasiInput ? Math.min(durasiInput, DURASI_MAKS) : DURASI_MAKS),
+        );
         resolve({ file: out, seconds });
       })
       .save(out);
@@ -101,6 +135,7 @@ const metaPaket = () => ({ packname: 'REYY SYH', author: '' });
 async function stikerDariGambar(imagePath, detikAudio) {
   const hasil = await imageToWebp(fs.readFileSync(imagePath));
   const statis = Buffer.isBuffer(hasil) ? hasil : fs.readFileSync(hasil);
+
   let webpBuffer = statis;
   if (GAMBAR_ANIMASI) {
     const frame = await webp.Image.generateFrame({
@@ -108,10 +143,14 @@ async function stikerDariGambar(imagePath, detikAudio) {
       delay: Math.round((detikAudio * 1000) / 2),
     });
     webpBuffer = await webp.Image.save(null, {
-      width: 512, height: 512, frames: [frame, { ...frame }],
-      loops: 0, bgColor: [0, 0, 0, 0],
+      width: 512,
+      height: 512,
+      frames: [frame, { ...frame }],
+      loops: 0,
+      bgColor: [0, 0, 0, 0],
     });
   }
+
   return { ...(await pasangPaket(webpBuffer)), isAnimated: GAMBAR_ANIMASI };
 }
 
@@ -123,7 +162,11 @@ async function pasangPaket(webpBuffer) {
 async function stikerDariStiker(stickerPath, detikAudio) {
   const buffer = fs.readFileSync(stickerPath);
   const img = new webp.Image();
-  try { await img.load(buffer); } catch { return stikerDariGambar(stickerPath, detikAudio); }
+  try {
+    await img.load(buffer);
+  } catch {
+    return stikerDariGambar(stickerPath, detikAudio);
+  }
   if (img.hasAnim) return { ...(await pasangPaket(buffer)), isAnimated: true };
   return stikerDariGambar(stickerPath, detikAudio);
 }
@@ -158,11 +201,12 @@ function unduhDariProto(message, remoteJid, media) {
   });
 }
 
-async function kirimStikerAudio(sock, remoteJid, message, stiker, audio, langkah, tujuan = remoteJid) {
+async function kirimStikerAudio(sock, remoteJid, message, stiker, audio, langkah) {
   const upAudio = await langkah('upload audio', 60_000, () =>
     sock.waUploadToServer(fs.readFileSync(audio.file), { type: 'audio', mimetype: MIME_AUDIO }),
   );
-  await kirimStikerSuara(sock, tujuan, {
+
+  await kirimStikerSuara(sock, remoteJid, {
     webpBuffer: stiker.webpBuffer,
     isAnimated: stiker.isAnimated,
     audioMessage: {
@@ -171,8 +215,7 @@ async function kirimStikerAudio(sock, remoteJid, message, stiker, audio, langkah
       ptt: false,
       ...(upAudio.streamingSidecar ? { streamingSidecar: upAudio.streamingSidecar } : {}),
     },
-    quoted: tujuan.endsWith('@newsletter') ? undefined : message,
-    channel: tujuan.endsWith('@newsletter'),
+    quoted: message,
     langkah,
   });
 }
@@ -215,44 +258,75 @@ function infoDibalas(message) {
 }
 
 const JENIS_VISUAL = new Set(['image', 'sticker', 'video']);
-const namaVisual = (jenis) => jenis === 'sticker' ? 'stiker' : jenis === 'video' ? 'video' : 'gambar';
+const namaVisual = (jenis) =>
+  jenis === 'sticker' ? 'stiker' : jenis === 'video' ? 'video' : 'gambar';
 
 function susunRencana({ type, dibalas, teks, remoteJid, user, cmd, message }) {
   const tersimpan = ambilPilihan(remoteJid, user);
+
   if (type === 'image' || type === 'video') {
     const visual = { asal: 'langsung', jenis: type };
     if (dibalas.jenis === 'audio') return { rencana: { visual, suara: { asal: 'dibalas' } } };
     if (teks) return { rencana: { visual, suara: { asal: 'tts' } } };
-    if (tersimpan?.jenis === 'audio') return { rencana: { visual, suara: { asal: 'proto', media: tersimpan } } };
+    if (tersimpan?.jenis === 'audio') {
+      return { rencana: { visual, suara: { asal: 'proto', media: tersimpan } } };
+    }
     if (type === 'video') return { rencana: { visual, suara: { asal: 'visual' } } };
     return {
-      balas: `⚠️ Gambarnya belum ada suara. Tulis teks setelah *${cmd}*, mis. *${cmd} halo semua*, atau kirim gambar ini sambil membalas VN.\n\n${teksBantuan(cmd)}`,
+      balas:
+        `⚠️ Gambarnya belum ada suara. Tulis teks setelah *${cmd}*, mis. *${cmd} halo semua*, ` +
+        `atau kirim gambar ini sambil membalas VN.\n\n` +
+        teksBantuan(cmd),
     };
   }
+
   if (JENIS_VISUAL.has(dibalas.jenis)) {
     const visual = { asal: 'dibalas', jenis: dibalas.jenis };
     if (teks) return { rencana: { visual, suara: { asal: 'tts' } } };
-    if (tersimpan?.jenis === 'audio') return { rencana: { visual, suara: { asal: 'proto', media: tersimpan } } };
+    if (tersimpan?.jenis === 'audio') {
+      return { rencana: { visual, suara: { asal: 'proto', media: tersimpan } } };
+    }
     if (dibalas.jenis === 'video') return { rencana: { visual, suara: { asal: 'visual' } } };
     simpanPilihan(remoteJid, user, 'visual', { ...dibalas.media, jenisMedia: dibalas.jenis });
     return {
-      balas: `✅ ${namaVisual(dibalas.jenis)} dipilih.\n\nSekarang *balas VN/audio* yang mau dipakai dengan *${cmd}* (dalam ${MASA_PILIHAN / 60_000} menit).\n_Atau balas ${namaVisual(dibalas.jenis)} ini dengan *${cmd} teks* untuk suara dari teks._`,
+      balas:
+        `✅ ${namaVisual(dibalas.jenis)} dipilih.\n\n` +
+        `Sekarang *balas VN/audio* yang mau dipakai dengan *${cmd}* ` +
+        `(dalam ${MASA_PILIHAN / 60_000} menit).\n` +
+        `_Atau balas ${namaVisual(dibalas.jenis)} ini dengan *${cmd} teks* untuk suara dari teks._`,
     };
   }
+
   if (dibalas.jenis === 'audio') {
     const suara = { asal: 'dibalas' };
     if (tersimpan?.jenis === 'visual') {
-      return { rencana: { visual: { asal: 'proto', jenis: tersimpan.jenisMedia, media: tersimpan }, suara } };
+      return {
+        rencana: {
+          visual: { asal: 'proto', jenis: tersimpan.jenisMedia, media: tersimpan },
+          suara,
+        },
+      };
     }
     const bersarang = visualBersarang(message, remoteJid);
-    if (bersarang) return { rencana: { visual: { asal: 'proto', jenis: bersarang.jenis, media: bersarang }, suara } };
+    if (bersarang) {
+      return {
+        rencana: { visual: { asal: 'proto', jenis: bersarang.jenis, media: bersarang }, suara },
+      };
+    }
     simpanPilihan(remoteJid, user, 'audio', dibalas.media);
     return {
-      balas: `✅ VN/audio dipilih.\n\nSekarang *balas stiker/gambar/video* yang mau dipakai dengan *${cmd}* (dalam ${MASA_PILIHAN / 60_000} menit).\n_Kalau VN/audio ini membalas stiker tapi stikernya tidak terbaca, balas stiker itu dengan *${cmd}*._`,
+      balas:
+        `✅ VN/audio dipilih.\n\n` +
+        `Sekarang *balas stiker/gambar/video* yang mau dipakai dengan *${cmd}* ` +
+        `(dalam ${MASA_PILIHAN / 60_000} menit).\n` +
+        `_Kalau VN/audio ini membalas stiker tapi stikernya tidak terbaca ` +
+        `(mis. dikirim saat bot belum aktif), balas stiker itu dengan *${cmd}*._`,
     };
   }
+
   const catatan = tersimpan
-    ? `📌 Kamu sudah memilih ${tersimpan.jenis === 'audio' ? 'VN/audio' : namaVisual(tersimpan.jenisMedia)}. Tinggal balas ${tersimpan.jenis === 'audio' ? 'stiker/gambar' : 'VN/audio'}-nya dengan *${cmd}*.\n\n`
+    ? `📌 Kamu sudah memilih ${tersimpan.jenis === 'audio' ? 'VN/audio' : namaVisual(tersimpan.jenisMedia)}. ` +
+      `Tinggal balas ${tersimpan.jenis === 'audio' ? 'stiker/gambar' : 'VN/audio'}-nya dengan *${cmd}*.\n\n`
     : '';
   return { balas: catatan + teksBantuan(cmd) };
 }
@@ -261,16 +335,23 @@ function buatJejak() {
   const mulai = Date.now();
   const selesai = [];
   let gagalDi = null;
+
   async function langkah(nama, ms, fn) {
     const t0 = Date.now();
     let timer;
     try {
-      const hasil = ms == null ? await fn() : await Promise.race([
-        fn(),
-        new Promise((_, reject) => {
-          timer = setTimeout(() => reject(new Error(`Macet di langkah "${nama}" (lebih dari ${ms / 1000} detik).`)), ms);
-        }),
-      ]);
+      const hasil =
+        ms == null
+          ? await fn()
+          : await Promise.race([
+              fn(),
+              new Promise((_, reject) => {
+                timer = setTimeout(
+                  () => reject(new Error(`Macet di langkah "${nama}" (lebih dari ${ms / 1000} detik).`)),
+                  ms,
+                );
+              }),
+            ]);
       selesai.push(`${nama} ${Date.now() - t0}ms`);
       return hasil;
     } catch (error) {
@@ -280,10 +361,14 @@ function buatJejak() {
       clearTimeout(timer);
     }
   }
+
   const detik = () => ((Date.now() - mulai) / 1000).toFixed(1);
+
   return {
     langkah,
-    berhasil(ringkas) { console.log(`[SA] ✔ ${ringkas} | ${detik()} dtk (${selesai.join(' · ')})`); },
+    berhasil(ringkas) {
+      console.log(`[SA] ✔ ${ringkas} | ${detik()} dtk (${selesai.join(' · ')})`);
+    },
     gagal(ringkas, error) {
       const di = gagalDi ? ` di langkah "${gagalDi}"` : '';
       console.log(`[SA] ✘ ${ringkas} | gagal${di} setelah ${detik()} dtk: ${error?.message || error}`);
@@ -302,60 +387,84 @@ async function suaraDariTeks(teks) {
 function pesanGagal(error) {
   const detail = String(error?.message || error);
   const batas = `Kirim video *maksimal ${DURASI_MAKS} detik*, *jangan HD*, dan ukuran *maks 1 MB*, lalu coba lagi.`;
-  if (/413|too large|terlalu besar/i.test(detail)) return `❌ Gagal membuat sticker audio.\n\nVideo terlalu besar, batas upload *1 MB*.\n\n${batas}`;
-  if (/SIGKILL|killed/i.test(detail)) return `❌ Gagal membuat sticker audio.\n\nVideo terlalu berat diproses server (kehabisan memori).\n\n${batas}`;
+  if (/413|too large|terlalu besar/i.test(detail)) {
+    return `❌ Gagal membuat sticker audio.\n\nVideo terlalu besar, batas upload *1 MB*.\n\n${batas}`;
+  }
+  if (/SIGKILL|killed/i.test(detail)) {
+    return `❌ Gagal membuat sticker audio.\n\nVideo terlalu berat diproses server (kehabisan memori).\n\n${batas}`;
+  }
   return `❌ Gagal membuat sticker audio.\n\n${detail}\n\n${batas}`;
 }
 
 async function handle(sock, messageInfo) {
   const { remoteJid, message, type, content, prefix, command, sender, senderLid } = messageInfo;
   const cmd = prefix + command;
-  const teksAsli = String(content || '').trim();
+  const teks = String(content || '').trim();
   const user = senderLid || sender;
-  const modeChannel = command === 'sachannel';
-  const batal = teksAsli.toLowerCase() === 'batal';
-  const cocokChannel = modeChannel ? teksAsli.match(/\b(\d{8,}@newsletter)\b/i) : null;
-  const tujuanChannel = cocokChannel?.[1] ?? null;
-  const teks = modeChannel && tujuanChannel ? teksAsli.replace(cocokChannel[0], '').trim() : teksAsli;
 
-  if (modeChannel && !batal && !tujuanChannel) {
-    return sock.sendMessage(remoteJid, {
-      text: 'Format: *.sachannel 120xxxxxxxxxxxx@newsletter*\n\nBalas video/gambar atau kirim video dengan caption tersebut. Bot harus menjadi admin Channel.',
-    }, { quoted: message });
+  // Folder sementara (tmp/sistem) kadang belum ada di panel; ffmpeg gagal kalau folder hilang
+  try {
+    fs.mkdirSync(os.tmpdir(), { recursive: true });
+  } catch {
   }
-  if (tujuanChannel && !isOwner(user)) {
-    return sock.sendMessage(remoteJid, { text: '❌ Perintah kirim ke Channel hanya bisa digunakan owner bot.' }, { quoted: message });
-  }
-  try { fs.mkdirSync(os.tmpdir(), { recursive: true }); } catch {}
+
   if (teks.toLowerCase() === 'batal') {
     const ada = ambilPilihan(remoteJid, user);
     hapusPilihan(remoteJid, user);
-    return sock.sendMessage(remoteJid, { text: ada ? '✅ Pilihan .sa dibatalkan.' : 'Tidak ada pilihan .sa yang tersimpan.' }, { quoted: message });
-  }
-  if (typeof sock.waUploadToServer !== 'function') {
-    return sock.sendMessage(remoteJid, { text: '❌ Fitur ini butuh koneksi zapo-js (upload media manual tidak tersedia).' }, { quoted: message });
+    return sock.sendMessage(
+      remoteJid,
+      { text: ada ? '✅ Pilihan .sa dibatalkan.' : 'Tidak ada pilihan .sa yang tersimpan.' },
+      { quoted: message },
+    );
   }
 
-  const hasil = susunRencana({ type, dibalas: infoDibalas(message), teks, remoteJid, user, cmd, message });
-  if (hasil.balas) return sock.sendMessage(remoteJid, { text: hasil.balas }, { quoted: message });
+  if (typeof sock.waUploadToServer !== 'function') {
+    return sock.sendMessage(
+      remoteJid,
+      { text: '❌ Fitur ini butuh koneksi zapo-js (upload media manual tidak tersedia).' },
+      { quoted: message },
+    );
+  }
+
+  const hasil = susunRencana({
+    type,
+    dibalas: infoDibalas(message),
+    teks,
+    remoteJid,
+    user,
+    cmd,
+    message,
+  });
+  if (hasil.balas) {
+    return sock.sendMessage(remoteJid, { text: hasil.balas }, { quoted: message });
+  }
   const mode = hasil.rencana;
+
   const sampah = [];
   const jejak = buatJejak();
   const { langkah } = jejak;
   const namaSuara = { tts: 'teks/TTS', visual: 'suara video', dibalas: 'VN/audio', proto: 'VN/audio' };
-  const ringkas = `${namaVisual(mode.visual.jenis)} (${mode.visual.asal}) + ${namaSuara[mode.suara.asal] ?? mode.suara.asal} (${mode.suara.asal})`;
+  const ringkas =
+    `${namaVisual(mode.visual.jenis)} (${mode.visual.asal}) + ` +
+    `${namaSuara[mode.suara.asal] ?? mode.suara.asal} (${mode.suara.asal})`;
 
   try {
     await sock.sendMessage(remoteJid, { react: { text: '⏰', key: message.key } });
+
     let audio;
     let stiker;
-    const unduh = (asal, media) => asal === 'proto'
-      ? unduhDariProto(message, remoteJid, media)
-      : asal === 'dibalas' ? downloadQuotedMedia(message) : downloadMedia(message);
+
+    const unduh = (asal, media) =>
+      asal === 'proto'
+        ? unduhDariProto(message, remoteJid, media)
+        : asal === 'dibalas'
+          ? downloadQuotedMedia(message)
+          : downloadMedia(message);
 
     const jenisVisual = namaVisual(mode.visual.jenis);
     let visualPath = await langkah(`unduh ${jenisVisual}`, 60_000, async () =>
-      pathMedia(await unduh(mode.visual.asal, mode.visual.media), jenisVisual));
+      pathMedia(await unduh(mode.visual.asal, mode.visual.media), jenisVisual),
+    );
     sampah.push(visualPath);
 
     if (mode.visual.jenis === 'video' && fs.statSync(visualPath).size > BATAS_VIDEO_BYTES) {
@@ -365,42 +474,60 @@ async function handle(sock, messageInfo) {
     }
 
     let audioPath;
-    if (mode.suara.asal === 'visual') audioPath = visualPath;
-    else if (mode.suara.asal === 'tts') {
+    if (mode.suara.asal === 'visual') {
+      audioPath = visualPath;
+    } else if (mode.suara.asal === 'tts') {
       audioPath = await langkah('suara TTS (.vn)', 40_000, () => suaraDariTeks(teks));
       sampah.push(audioPath);
     } else {
       audioPath = await langkah('unduh VN/audio', 60_000, async () =>
-        pathMedia(await unduh(mode.suara.asal, mode.suara.media), 'audio'));
+        pathMedia(await unduh(mode.suara.asal, mode.suara.media), 'audio'),
+      );
       sampah.push(audioPath);
     }
 
     audio = await langkah('ubah audio ke opus', 60_000, () =>
-      ekstrakAudio(audioPath, mode.suara.asal === 'tts' ? 'Suara TTS' : mode.suara.asal === 'visual' ? 'Video ini' : 'Audio itu')
+      ekstrakAudio(
+        audioPath,
+        mode.suara.asal === 'tts' ? 'Suara TTS' : mode.suara.asal === 'visual' ? 'Video ini' : 'Audio itu',
+      ),
     ).catch((error) => {
       if (mode.suara.asal === 'visual' && /tidak punya suara/.test(error?.message || '')) {
-        throw new Error(`Video ini tidak punya suara.\nTambahkan teks, mis. *${cmd} halo semua*, atau kirim videonya sambil membalas VN.`);
+        throw new Error(
+          `Video ini tidak punya suara.\nTambahkan teks, mis. *${cmd} halo semua*, ` +
+            `atau kirim videonya sambil membalas VN.`,
+        );
       }
       throw error;
     });
     sampah.push(audio.file);
 
-    stiker = await langkah(`buat stiker dari ${jenisVisual}`, mode.visual.jenis === 'video' ? 90_000 : 60_000, () =>
-      mode.visual.jenis === 'video' ? stikerDariVideo(visualPath)
-        : mode.visual.jenis === 'sticker' ? stikerDariStiker(visualPath, audio.seconds)
-        : stikerDariGambar(visualPath, audio.seconds));
+    stiker = await langkah(
+      `buat stiker dari ${jenisVisual}`,
+      mode.visual.jenis === 'video' ? 90_000 : 60_000,
+      () =>
+        mode.visual.jenis === 'video'
+          ? stikerDariVideo(visualPath)
+          : mode.visual.jenis === 'sticker'
+            ? stikerDariStiker(visualPath, audio.seconds)
+            : stikerDariGambar(visualPath, audio.seconds),
+    );
     sampah.push(stiker.tmp);
 
-    await kirimStikerAudio(sock, remoteJid, message, stiker, audio, langkah, tujuanChannel || remoteJid);
+    await kirimStikerAudio(sock, remoteJid, message, stiker, audio, langkah);
     jejak.berhasil(ringkas);
-    if (tujuanChannel) {
-      await sock.sendMessage(remoteJid, { text: `✅ Stiker suara berhasil dikirim ke Channel.\n\nID: ${tujuanChannel}` }, { quoted: message });
-    }
     hapusPilihan(remoteJid, user);
   } catch (error) {
     jejak.gagal(ringkas, error);
-    await sock.sendMessage(remoteJid, { text: pesanGagal(error) }, { quoted: message });
-    try { await sock.sendMessage(remoteJid, { react: { text: '❌', key: message.key } }); } catch {}
+    await sock.sendMessage(
+      remoteJid,
+      { text: pesanGagal(error) },
+      { quoted: message },
+    );
+    try {
+      await sock.sendMessage(remoteJid, { react: { text: '❌', key: message.key } });
+    } catch {
+    }
   } finally {
     hapus(...sampah);
   }
@@ -408,8 +535,8 @@ async function handle(sock, messageInfo) {
 
 export default {
   handle,
-  Commands: ['sa', 'stickeraudio', 'stikeraudio', 'sachannel'],
-  MenuCommands: ['sa', 'sachannel'],
+  Commands: ['sa', 'stickeraudio', 'stikeraudio'],
+  MenuCommands: ['sa'],
   OnlyPremium: false,
   OnlyOwner: false,
   limitDeduction: 0,
