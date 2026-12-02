@@ -404,7 +404,7 @@ async function handle(sock, messageInfo) {
   const user = senderLid || sender;
   const modeChannel = command === 'sachannel';
   const batal = teksAsli.toLowerCase() === 'batal';
-  const cocokChannel = modeChannel ? teksAsli.match(/\\b(\\d{8,}@newsletter)\\b/i) : null;
+  const cocokChannel = modeChannel ? teksAsli.match(/\b(\d{8,}@newsletter)\b/i) : null;
   const tujuanChannel = cocokChannel?.[1] ?? null;
   const teks = modeChannel && tujuanChannel
     ? teksAsli.replace(cocokChannel[0], '').trim()
