@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { downloadMedia, extractMedia, logTracking } from '../lib/utils.js';
 import { isOwner } from '../lib/users.js';
-import { findGroup } from '../lib/group.js';
+import { findGroup, updateGroup } from '../lib/group.js';
 import {
   ambilHash,
   cariHasil,
@@ -13,6 +13,9 @@ import {
 
 // Stiker dan foto dicek. Video dan VN/audio belum didukung layanan ini.
 const JENIS_TEKS = { sticker: 'stiker', image: 'foto' };
+
+// Jumlah pelanggaran sebelum pengirim dikeluarkan dari grup
+const BATAS_PELANGGARAN = 3;
 
 // Unduh stiker/foto, periksa lewat check_nsfw, lalu hapus file sementaranya.
 async function periksaMedia(message) {
@@ -37,10 +40,28 @@ async function periksaMedia(message) {
 }
 
 const ALASAN_TEKS = {
-  jomok: 'konten jomok, pornografi, dan hal lain yang tidak senonoh',
+  jomok: 'konten jomok atau pornografi',
 };
 
-async function process(sock, messageInfo) {
+// Tambah hitungan pelanggaran pengirim di grup ini. Hitungan disimpan di data grup.
+async function catatPelanggaran(remoteJid, kunci) {
+  const data = await findGroup(remoteJid);
+  const daftar =
+    data?.fitur?.pelanggaranMedia && typeof data.fitur.pelanggaranMedia === 'object'
+      ? { ...data.fitur.pelanggaranMedia }
+      : {};
+  daftar[kunci] = (daftar[kunci] || 0) + 1;
+  const jumlah = daftar[kunci];
+
+  if (jumlah >= BATAS_PELANGGARAN) {
+    delete daftar[kunci];
+  }
+  await updateGroup(remoteJid, { fitur: { pelanggaranMedia: daftar } });
+
+  return jumlah;
+}
+
+async function prosesAntimedia(sock, messageInfo) {
   const { remoteJid, isGroup, sender, senderLid, id, message } = messageInfo;
   if (!isGroup) return true;
 
@@ -96,10 +117,31 @@ async function process(sock, messageInfo) {
 
     const nama = `@${String(sender || '').split('@')[0]}`;
     const alasan = ALASAN_TEKS[hasil.kategori] || 'konten dewasa';
-    await sock.sendMessage(remoteJid, {
-      text: `⚠️ ${nama}, ${JENIS_TEKS[media.mediaType]} ini mengandung ${alasan} sehingga dilarang di grup ini dan sudah dihapus.`,
-      mentions: sender ? [sender] : [],
-    });
+    const kunci = senderLid || sender;
+    const jumlah = await catatPelanggaran(remoteJid, kunci);
+
+    if (jumlah < BATAS_PELANGGARAN) {
+      await sock.sendMessage(remoteJid, {
+        text: `⚠️ ${nama}, ${JENIS_TEKS[media.mediaType]} ini mengandung ${alasan} sehingga sudah dihapus.\n\nPeringatan ${jumlah}/${BATAS_PELANGGARAN}. Jika sudah ${BATAS_PELANGGARAN} kali, kamu akan dikeluarkan dari grup.`,
+        mentions: sender ? [sender] : [],
+      });
+      return false;
+    }
+
+    // Peringatan ke-3: keluarkan pengirim. Bot harus jadi admin grup supaya ini berhasil.
+    try {
+      await sock.groupParticipantsUpdate(remoteJid, [kunci], 'remove');
+      await sock.sendMessage(remoteJid, {
+        text: `❌ ${nama} sudah ${BATAS_PELANGGARAN} kali mengirim ${alasan} dan dikeluarkan dari grup.`,
+        mentions: sender ? [sender] : [],
+      });
+    } catch (error) {
+      console.warn(`[ANTIMEDIA] gagal mengeluarkan ${kunci}:`, error?.message || error);
+      await sock.sendMessage(remoteJid, {
+        text: `⚠️ ${nama} sudah ${BATAS_PELANGGARAN} kali melanggar, tapi bot tidak bisa mengeluarkannya. Pastikan bot menjadi admin grup.`,
+        mentions: sender ? [sender] : [],
+      });
+    }
 
     return false;
   } catch (error) {
@@ -111,5 +153,5 @@ async function process(sock, messageInfo) {
 export default {
   name: 'Antimedia',
   priority: 2,
-  process,
+  process: prosesAntimedia,
 };
