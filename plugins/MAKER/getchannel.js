@@ -1,5 +1,5 @@
 // Plugin untuk mengambil ID/JID WhatsApp Channel dari link undangan.
-// Pasang file ini sebagai: plugins/MAKER/getchannel.js
+// Memakai sock.zapo.newsletter (sama seperti .idch), bukan newsletterMetadata().
 
 function ambilKodeUndangan(teks) {
   const input = String(teks || '').trim();
@@ -62,24 +62,23 @@ async function handle(sock, messageInfo) {
   }
 
   try {
-    if (typeof sock.newsletterMetadata !== 'function') {
-      throw new Error(
-        'Koneksi bot tidak menyediakan newsletterMetadata(). Perlu cek dukungan versi zapo-js yang sedang dipakai.'
-      );
+    const newsletter = sock.zapo?.newsletter;
+    if (!newsletter || typeof newsletter.fetchByInvite !== 'function') {
+      throw new Error('Koneksi bot belum mendukung pembacaan info Saluran (zapo newsletter tidak tersedia).');
     }
 
     await sock.sendMessage(remoteJid, { react: { text: '⏳', key: message.key } });
 
-    const metadata = await sock.newsletterMetadata('invite', target.inviteCode);
-    const channelId = metadata?.id || metadata?.jid;
+    const metadata = await newsletter.fetchByInvite(target.inviteCode, { viewRole: 'GUEST' });
+    const channelId = metadata?.jid;
 
     if (!channelId || !String(channelId).endsWith('@newsletter')) {
-      throw new Error('Metadata berhasil diminta, tetapi ID Saluran tidak ditemukan pada respons.');
+      throw new Error('Info berhasil diambil, tetapi ID Saluran tidak ditemukan pada respons.');
     }
 
     const nama = metadata?.name || 'Tidak tersedia';
-    const pengikut = Number.isFinite(Number(metadata?.subscribers))
-      ? Number(metadata.subscribers).toLocaleString('id-ID')
+    const pengikut = Number.isFinite(Number(metadata?.subscribersCount))
+      ? Number(metadata.subscribersCount).toLocaleString('id-ID')
       : 'Tidak tersedia';
 
     await sock.sendMessage(
@@ -109,7 +108,7 @@ async function handle(sock, messageInfo) {
         text:
           `❌ *Gagal mengambil ID Saluran.*\n\n` +
           `${error?.message || error}\n\n` +
-          `Pastikan link undangan masih aktif dan koneksi bot mendukung pembacaan metadata Channel.`,
+          `Pastikan link undangan masih aktif dan koneksi bot mendukung pembacaan info Channel.`,
       },
       { quoted: message }
     );
