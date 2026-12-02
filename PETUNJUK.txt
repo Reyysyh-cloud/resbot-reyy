@@ -1,0 +1,28 @@
+PATCH RESBOT - STIKER SUARA WHATSAPP CHANNEL
+
+Sumber kode: branch feature/stiker-suara-whatsapp-channel pada repository Reyysyh-cloud/resbot-reyy.
+GitHub tidak diubah saat pembuatan patch ini.
+
+ISI ZIP
+1. plugins/MAKER/stickeraudio.js
+2. lib/stickerSuara.js
+3. package.json
+
+CARA PASANG MANUAL
+1. Matikan bot di Pterodactyl.
+2. Backup tiga file lama sebelum menggantinya.
+3. Ganti plugins/MAKER/stickeraudio.js dengan file dari ZIP.
+4. Ganti lib/stickerSuara.js dengan file dari ZIP.
+5. Sesuaikan package.json dengan versi di ZIP, atau ubah dependency zapo-js saja menjadi ^1.12.2.
+6. Jalankan di terminal server: npm install zapo-js@1.12.2 --save
+7. Tunggu instalasi selesai, lalu hidupkan bot kembali.
+
+PENTING
+- Kode ini diambil dari branch fitur, bukan dari main.
+- package-lock.json tidak disertakan. Perintah npm install akan memperbaruinya.
+- Fitur Channel memerlukan akun bot sebagai admin Channel.
+- Perintah .sachannel hanya dapat dipakai owner bot.
+- Gunakan JID Channel dengan format 120xxxxxxxxxxxx@newsletter, bukan tautan undangan/channel.
+- Video maksimal 30 detik. Kode mengompres video di atas 1 MB.
+- Pesan berhasil terkirim belum menjamin WhatsApp menampilkannya sebagai stiker suara. Lakukan tes langsung setelah pemasangan.
+- Patch belum diuji pada server Pterodactyl pengguna. Simpan backup agar bisa dikembalikan.
