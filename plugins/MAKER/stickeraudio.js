@@ -201,12 +201,12 @@ function unduhDariProto(message, remoteJid, media) {
   });
 }
 
-async function kirimStikerAudio(sock, remoteJid, message, stiker, audio, langkah) {
+async function kirimStikerAudio(sock, remoteJid, message, stiker, audio, langkah, tujuan = remoteJid) {
   const upAudio = await langkah('upload audio', 60_000, () =>
     sock.waUploadToServer(fs.readFileSync(audio.file), { type: 'audio', mimetype: MIME_AUDIO }),
   );
 
-  await kirimStikerSuara(sock, remoteJid, {
+  await kirimStikerSuara(sock, tujuan, {
     webpBuffer: stiker.webpBuffer,
     isAnimated: stiker.isAnimated,
     audioMessage: {
@@ -215,7 +215,8 @@ async function kirimStikerAudio(sock, remoteJid, message, stiker, audio, langkah
       ptt: false,
       ...(upAudio.streamingSidecar ? { streamingSidecar: upAudio.streamingSidecar } : {}),
     },
-    quoted: message,
+    quoted: tujuan.endsWith('@newsletter') ? undefined : message,
+    channel: tujuan.endsWith('@newsletter'),
     langkah,
   });
 }
@@ -399,8 +400,31 @@ function pesanGagal(error) {
 async function handle(sock, messageInfo) {
   const { remoteJid, message, type, content, prefix, command, sender, senderLid } = messageInfo;
   const cmd = prefix + command;
-  const teks = String(content || '').trim();
+  const teksAsli = String(content || '').trim();
   const user = senderLid || sender;
+  const modeChannel = command === 'sachannel';
+  const batal = teksAsli.toLowerCase() === 'batal';
+  const cocokChannel = modeChannel ? teksAsli.match(/\\b(\\d{8,}@newsletter)\\b/i) : null;
+  const tujuanChannel = cocokChannel?.[1] ?? null;
+  const teks = modeChannel && tujuanChannel
+    ? teksAsli.replace(cocokChannel[0], '').trim()
+    : teksAsli;
+
+  if (modeChannel && !batal && !tujuanChannel) {
+    return sock.sendMessage(
+      remoteJid,
+      { text: 'Format: *.sachannel 120xxxxxxxxxxxx@newsletter*\\n\\nBalas video/gambar atau kirim video dengan caption tersebut. Bot harus menjadi admin Channel.' },
+      { quoted: message },
+    );
+  }
+
+  if (tujuanChannel && !isOwner(user)) {
+    return sock.sendMessage(
+      remoteJid,
+      { text: '❌ Perintah kirim ke Channel hanya bisa digunakan owner bot.' },
+      { quoted: message },
+    );
+  }
 
   // Folder sementara (tmp/sistem) kadang belum ada di panel; ffmpeg gagal kalau folder hilang
   try {
@@ -514,8 +538,15 @@ async function handle(sock, messageInfo) {
     );
     sampah.push(stiker.tmp);
 
-    await kirimStikerAudio(sock, remoteJid, message, stiker, audio, langkah);
+    await kirimStikerAudio(sock, remoteJid, message, stiker, audio, langkah, tujuanChannel || remoteJid);
     jejak.berhasil(ringkas);
+    if (tujuanChannel) {
+      await sock.sendMessage(
+        remoteJid,
+        { text: `✅ Stiker suara berhasil dikirim ke Channel.\\n\\nID: ${tujuanChannel}` },
+        { quoted: message },
+      );
+    }
     hapusPilihan(remoteJid, user);
   } catch (error) {
     jejak.gagal(ringkas, error);
@@ -535,8 +566,8 @@ async function handle(sock, messageInfo) {
 
 export default {
   handle,
-  Commands: ['sa', 'stickeraudio', 'stikeraudio'],
-  MenuCommands: ['sa'],
+  Commands: ['sa', 'stickeraudio', 'stikeraudio', 'sachannel'],
+  MenuCommands: ['sa', 'sachannel'],
   OnlyPremium: false,
   OnlyOwner: false,
   limitDeduction: 0,
