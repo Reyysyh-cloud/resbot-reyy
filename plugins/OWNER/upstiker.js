@@ -243,6 +243,12 @@ async function handle(sock, messageInfo) {
       }
     } else if (adaTapiRusak) {
       catatan = '\n⚠️ _Suara stiker tidak ditemukan, hanya gambarnya yang terkirim._';
+    } else {
+      console.warn(
+        `[UPSTIKER] Tidak ada audio di stiker yang di-reply (id ${ctx?.stanzaId}). Field stiker: ${Object.keys(media.mediaMessage || {}).join(',')}`,
+      );
+      catatan =
+        '\n⚠️ _Stiker ini tidak punya suara yang terbaca bot (stiker biasa, atau stiker bersuara yang dikirim sebelum bot hidup/di-update). Kirim ulang stiker bersuaranya ke bot, lalu reply dengan .upstiker._';
     }
 
     let terkirimLangsung = false;
