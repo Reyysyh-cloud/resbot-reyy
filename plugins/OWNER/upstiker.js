@@ -4,7 +4,7 @@ import { createRequire } from 'module';
 import { randomBytes } from 'crypto';
 import { downloadQuotedMedia, extractMedia, getContextInfo } from '../../lib/utils.js';
 import { audioDariStiker, bersihkanAudio, MIME_AUDIO_STIKER } from '../../lib/stickerSuara.js';
-import { cariStikerSuara } from '../../lib/stickerAudioCache.js';
+import { cariStikerSuara, cariStikerSuaraSha } from '../../lib/stickerAudioCache.js';
 
 const POLA_LINK = /whatsapp\.com\/channel\/([A-Za-z0-9]+)/i;
 const POLA_JID = /(\d+@newsletter)/i;
@@ -27,6 +27,10 @@ function cariAudioStiker(remoteJid, media, ctx) {
 
   const dariIngatan = bersihkanAudio(cariStikerSuara(remoteJid, ctx?.stanzaId));
   if (dariIngatan) return { audio: dariIngatan };
+
+  // Stiker yang diteruskan punya ID pesan baru, jadi cari lewat isi stikernya.
+  const dariIsi = bersihkanAudio(cariStikerSuaraSha(media.mediaMessage?.fileSha256));
+  if (dariIsi) return { audio: dariIsi };
 
   return { audio: null, adaTapiRusak: Boolean(media.mediaMessage?.audioMessage) };
 }
@@ -248,7 +252,7 @@ async function handle(sock, messageInfo) {
         `[UPSTIKER] Tidak ada audio di stiker yang di-reply (id ${ctx?.stanzaId}). Field stiker: ${Object.keys(media.mediaMessage || {}).join(',')}`,
       );
       catatan =
-        '\n⚠️ _Stiker ini tidak punya suara yang terbaca bot (stiker biasa, atau stiker bersuara yang dikirim sebelum bot hidup/di-update). Kirim ulang stiker bersuaranya ke bot, lalu reply dengan .upstiker._';
+        '\n⚠️ _Suara stiker ini tidak dikenali bot (stiker biasa, atau stiker bersuara yang dibuat sebelum update ini). Buat ulang dengan .sa, lalu reply stikernya dengan .upstiker._';
     }
 
     let terkirimLangsung = false;
