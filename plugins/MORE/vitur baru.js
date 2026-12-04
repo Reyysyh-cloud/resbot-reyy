@@ -1,5 +1,12 @@
 export const TEKS_VITUR_BARU = `┏━『 *VITUR BARU* 』
 ┃
+┣⌬ *Update V5.5.1*
+┣⌬ .play & .playvid — cari YouTube lebih cepat (~1 detik), API Autoresbot jadi cadangan
+┣⌬ .yts & .ytsearch — kembali normal
+┣⌬ .sa — lebih cepat dan lancar, audio sampai 30 detik
+┣⌬ Perbaikan audio stiker .sa, log console .sa / .wm lebih rapi
+┣⌬ .upch (Owner) — upload media langsung ke Saluran WhatsApp
+┃
 ┣⌬ *Fitur*
 ┣⌬ .cek — cek kualitas video
 ┣⌬ .sa — stiker bersuara (maks 30 detik)
@@ -28,8 +35,7 @@ export const TEKS_VITUR_BARU = `┏━『 *VITUR BARU* 』
 ┣⌬ .ceklimit — cek limit satu user
 ┣⌬ .updatebot — kirim info update ke user
 ┣⌬ .ajakgrup — kirim link grup ke user
-┣⌬ .upch — upload VN ke saluran (reply audio)
-┣⌬ .upstiker — upload stiker ke saluran, termasuk stiker bersuara (reply stiker + link/ID saluran)
+┣⌬ .upch / .upstiker — upload media ke saluran: stiker (termasuk bersuara), gambar, video, GIF, audio/VN, dokumen (reply media + link/ID saluran)
 ┗━━━━━━━◧`;
 
 async function handle(sock, messageInfo) {

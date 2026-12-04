@@ -1,16 +1,17 @@
-import yts from 'yt-search';
 import ApiAutoresbotModule from 'api-autoresbot';
 const ApiAutoresbot = ApiAutoresbotModule.default || ApiAutoresbotModule;
 
 import config from '../../config.js';
 import { logCustom } from '../../lib/logger.js';
 import { downloadToBuffer } from '../../lib/utils.js';
-import { ambilMediaDenganRetry, pesanGagal } from '../../lib/ytdownloader.js';
+import { ambilMediaDenganRetry, cariYouTube, pesanGagal } from '../../lib/ytdownloader.js';
 
+// Fungsi kirim pesan dengan quote
 async function sendMessageWithQuote(sock, remoteJid, message, text) {
   return sock.sendMessage(remoteJid, { text }, { quoted: message });
 }
 
+// Fungsi kirim reaksi
 async function sendReaction(sock, message, reaction) {
   return sock.sendMessage(message.key.remoteJid, {
     react: {
@@ -20,12 +21,7 @@ async function sendReaction(sock, message, reaction) {
   });
 }
 
-async function searchYouTube(query) {
-  const searchResults = await yts(query);
-
-  return searchResults.all.find((item) => item.type === 'video') || searchResults.all[0];
-}
-
+// Fungsi utama
 async function handle(sock, messageInfo) {
   const { remoteJid, message, content, prefix, command } = messageInfo;
 
@@ -43,7 +39,10 @@ async function handle(sock, messageInfo) {
 
     await sendReaction(sock, message, '⏰');
 
-    const video = await searchYouTube(query);
+    // =========================
+    // PENCARIAN YOUTUBE
+    // =========================
+    const video = await cariYouTube(query, 'PLAYVID');
 
     if (!video || !video.url) {
       await sendReaction(sock, message, '❗');
@@ -56,6 +55,7 @@ async function handle(sock, messageInfo) {
       );
     }
 
+    // Batas maksimal 1 jam
     if (video.seconds && video.seconds > 3600) {
       await sendReaction(sock, message, '❗');
 
@@ -67,6 +67,9 @@ async function handle(sock, messageInfo) {
       );
     }
 
+    // =========================
+    // CAPTION
+    // =========================
     const description = video.description ? video.description.slice(0, 1000) : '-';
 
     const caption = `*YOUTUBE DOWNLOADER*
@@ -79,6 +82,11 @@ async function handle(sock, messageInfo) {
 ◧ *Description:*
 ${description}`;
 
+    // =========================
+    // REQUEST API DOWNLOADER
+    // =========================
+    // Retry & pembacaan link ditangani helper bersama (lib/ytdownloader.js),
+    // jadi keempat plugin downloader berperilaku sama.
     const api = new ApiAutoresbot(config.APIKEY);
 
     const { url: urlMedia } = await ambilMediaDenganRetry(
@@ -88,12 +96,18 @@ ${description}`;
       { label: `playvid "${query}"` },
     );
 
+    // =========================
+    // DOWNLOAD VIDEO KE BUFFER
+    // =========================
     const videoBuffer = await downloadToBuffer(urlMedia, 'mp4');
 
     if (!videoBuffer || videoBuffer.length === 0) {
       throw new Error('File video gagal diunduh dari server downloader.');
     }
 
+    // =========================
+    // KIRIM VIDEO
+    // =========================
     await sock.sendMessage(
       remoteJid,
       {

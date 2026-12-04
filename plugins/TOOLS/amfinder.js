@@ -1,5 +1,5 @@
 import axios from 'axios';
-import yts from 'yt-search';
+import { YouTubeSearch } from '../../lib/ytSearch.js';
 import { resolveTiktokUrl } from '../../lib/scrape/tiktok.js';
 import { cariPreset, cariPresetYoutube, ekstrakIdVideoYoutube } from '../../lib/amFinder.js';
 
@@ -91,9 +91,61 @@ const langsung = {
   },
 };
 
+// Pencarian lewat scraper bawaan (lib/ytSearch.js); paket yt-search sudah tidak dipakai.
+// Bentuk hasilnya disamakan dengan yang dibaca lib/amFinder.js (videoId, title, author, description).
+const pencariYt = new YouTubeSearch({ timeout: 15000 });
+
+function ambilJsonDariHtml(html, penanda) {
+  const awal = html.indexOf(penanda);
+  if (awal === -1) return null;
+  const mulai = html.indexOf('{', awal + penanda.length);
+  if (mulai === -1) return null;
+  let dalam = 0;
+  let kutip = false;
+  let lolos = false;
+  for (let i = mulai; i < html.length; i++) {
+    const c = html[i];
+    if (kutip) {
+      if (lolos) lolos = false;
+      else if (c === '\\') lolos = true;
+      else if (c === '"') kutip = false;
+      continue;
+    }
+    if (c === '"') kutip = true;
+    else if (c === '{') dalam++;
+    else if (c === '}' && --dalam === 0) {
+      try {
+        return JSON.parse(html.slice(mulai, i + 1));
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
 const yt = {
-  cari: async (q) => (await yts(q)).videos.slice(0, 15),
-  detail: (videoId) => yts({ videoId }),
+  cari: async (q) =>
+    (await pencariYt.search(q)).slice(0, 15).map((v) => ({
+      videoId: v.id,
+      title: v.title,
+      description: v.description === '-' ? '' : v.description,
+      author: { name: v.channel === '-' ? '' : v.channel },
+    })),
+  detail: async (videoId) => {
+    const res = await axios.get(`https://www.youtube.com/watch?v=${videoId}&hl=en&gl=US`, {
+      headers: { 'User-Agent': UA_DESKTOP, 'Accept-Language': 'en-US,en;q=0.9' },
+      timeout: 20000,
+      responseType: 'text',
+    });
+    const info = ambilJsonDariHtml(String(res.data), 'ytInitialPlayerResponse')?.videoDetails;
+    if (!info) return null;
+    return {
+      title: info.title || '',
+      description: info.shortDescription || '',
+      author: { name: info.author || '' },
+    };
+  },
 };
 
 function dengan(promise, ms, label) {

@@ -19,23 +19,47 @@ import { Sticker, StickerTypes } from 'wa-sticker-formatter';
 
 const webp = webpmux.default || webpmux;
 
+/**
+ * audioMessage milik stiker yang dibalas, bila stiker itu STIKER SUARA
+ * (hasil .sa atau dari orang lain). null untuk stiker/gambar biasa.
+ *
+ * Dicari di quotedMessage dulu; kalau WhatsApp membuang audioMessage dari
+ * quote, dicari di ingatan bot lewat ID pesan yang dibalas
+ * (lib/stickerAudioCache.js — diisi saat bot mengirim stiker suara, dan oleh
+ * handle/stickeraudio_ingat.js untuk stiker suara yang masuk).
+ */
 function audioStikerDibalas(message, remoteJid) {
   const ctx = getContextInfo(message);
   const media = extractMedia(ctx?.quotedMessage ?? {});
   if (media?.mediaType !== 'sticker') return { audio: null, sumber: 'bukan stiker' };
 
+  // ID & pengirim stiker aslinya — dibutuhkan untuk meminta ulang media yang
+  // sudah kedaluwarsa saat audionya diunduh.
   const asal = { stanzaId: ctx?.stanzaId, participant: ctx?.participant };
 
   const dariQuote = audioDariStiker(media.mediaMessage);
   if (dariQuote) return { audio: dariQuote, sumber: 'quote', asal };
 
-  const dariIngatan = bersihkanAudio(cariStikerSuara(remoteJid, ctx?.stanzaId));
+  const dariIngatan = bersihkanAudio(
+    cariStikerSuara(remoteJid, ctx?.stanzaId, media.mediaMessage?.fileSha256),
+  );
   if (dariIngatan) return { audio: dariIngatan, sumber: 'ingatan bot', asal };
 
-  const adaField = media.mediaMessage?.audioMessage ? 'ada tapi tanpa kunci' : 'tidak ada';
-  return { audio: null, sumber: `audioMessage di quote ${adaField}, tidak ada di ingatan` };
+  // audioMessage ada di quote tapi tanpa kunci = PASTI stiker suara, hanya
+  // suaranya tidak bisa diambil (tidak ada di ingatan bot).
+  const pastiSuara = !!media.mediaMessage?.audioMessage;
+  const adaField = pastiSuara ? 'ada tapi tanpa kunci' : 'tidak ada';
+  return { audio: null, pastiSuara, sumber: `audioMessage di quote ${adaField}, tidak ada di ingatan` };
 }
 
+/**
+ * Ganti paket stiker suara TANPA menghilangkan suaranya.
+ *
+ * Jalur biasa (wa-sticker-formatter -> `{ sticker }`) membuat stiker baru
+ * tanpa audio, jadi suaranya hilang. Di sini webp-nya hanya diganti EXIF
+ * paketnya (frame animasi tidak di-encode ulang), lalu audio stiker aslinya
+ * (sudah diunggah ulang oleh pemanggil, lihat handle) ditempel lagi.
+ */
 async function wmStikerSuara(sock, remoteJid, mediaPath, audioMessage, packname, author) {
   const buffer = fs.readFileSync(mediaPath);
 
@@ -45,9 +69,10 @@ async function wmStikerSuara(sock, remoteJid, mediaPath, audioMessage, packname,
     await img.load(buffer);
     isAnimated = !!img.hasAnim;
   } catch {
+    // bukan webp yang terbaca -> anggap stiker diam
   }
 
-  const tmp = await writeExif({ mimetype: 'image/webp', data: buffer }, { packname, author, custom: true });
+  const tmp = await writeExif({ mimetype: 'image/webp', data: buffer }, { packname, author });
   try {
     await kirimStikerSuara(sock, remoteJid, {
       webpBuffer: tmp ? fs.readFileSync(tmp) : buffer,
@@ -71,6 +96,7 @@ async function handle(sock, messageInfo) {
   try {
     const [packname = '', author = ''] = content.split('|').map((s) => s.trim());
 
+    // Validasi tipe media
     if (!['image', 'sticker'].includes(mediaType)) {
       return sendError(
         sock,
@@ -80,18 +106,20 @@ async function handle(sock, messageInfo) {
       );
     }
 
+    // Validasi konten input
     if (!content.trim()) {
       return sendError(
         sock,
         remoteJid,
         message,
-        `_Contoh: *wm budi creative*_
+        `_Contoh: *wm az creative*_
 
 _Contoh 1: wm nama_
 _Contoh 2: wm youtube | creative_`,
       );
     }
 
+    // Unduh media
     const namaFile = isQuoted ? await downloadQuotedMedia(message) : await downloadMedia(message);
     mediaPath = namaFile ? `./tmp/${namaFile}` : null;
 
@@ -99,16 +127,35 @@ _Contoh 2: wm youtube | creative_`,
       throw new Error('File media tidak ditemukan setelah diunduh.');
     }
 
-    if (mediaType === 'sticker' && isQuoted && typeof sock.waUploadToServer === 'function') {
-      const { audio, sumber, asal } = audioStikerDibalas(message, remoteJid);
-      console.log(`[WM] stiker dibalas: suara ${audio ? `DITEMUKAN (${sumber})` : `tidak ada — ${sumber}`}`);
+    // Peringatan untuk user bila stiker ini (kemungkinan) stiker suara tapi
+    // hasilnya terpaksa tanpa suara. Dulu hanya console.warn -> user bingung.
+    let peringatan = '';
 
+    // Stiker suara: ganti paketnya saja, suaranya dipertahankan.
+    if (mediaType === 'sticker' && isQuoted && typeof sock.waUploadToServer === 'function') {
+      const { audio, sumber, asal, pastiSuara } = audioStikerDibalas(message, remoteJid);
+      if (pastiSuara) {
+        peringatan =
+          '⚠️ Stiker ini stiker suara, tapi suaranya tidak bisa diambil, jadi hasilnya tanpa suara.\n' +
+          '_Bot hanya mengenali stiker suara yang pernah lewat di chat bot. Coba forward stikernya ' +
+          'ke chat ini dulu, lalu balas dengan .wm._';
+      }
+      // Hanya untuk debug (SA_DEBUG=1); console dijaga rapi, hanya error yang muncul.
+      if (process.env.SA_DEBUG) {
+        console.log(`[WM] stiker dibalas: suara ${audio ? `DITEMUKAN (${sumber})` : `tidak ada — ${sumber}`}`);
+      }
+
+      // Suara gagal diambil (mis. media lama sudah kedaluwarsa) -> JANGAN
+      // gagal total: lanjut ke jalur biasa, stiker tetap diganti wm-nya
+      // walau tanpa suara — sama seperti perilaku .wm sebelum ada .sa.
       let audioBaru = null;
       if (audio) {
         try {
           audioBaru = await unggahUlangAudio(sock, remoteJid, audio, asal);
         } catch (error) {
           console.warn(`[WM] suara stiker gagal diambil, dibuat tanpa suara: ${error?.message || error}`);
+          peringatan =
+            '⚠️ Suara stiker gagal diambil (mungkin medianya sudah kedaluwarsa), jadi hasilnya tanpa suara.';
         }
       }
       if (audioBaru) {
@@ -117,6 +164,7 @@ _Contoh 2: wm youtube | creative_`,
       }
     }
 
+    // Buat stiker dengan watermark
     const sticker = new Sticker(mediaPath, {
       pack: packname,
       author: author,
@@ -126,6 +174,7 @@ _Contoh 2: wm youtube | creative_`,
 
     const buffer = await sticker.toBuffer();
     await sock.sendMessage(remoteJid, { sticker: buffer });
+    if (peringatan) await sock.sendMessage(remoteJid, { text: peringatan }, { quoted: message });
   } catch (error) {
     await sendError(
       sock,
@@ -134,6 +183,7 @@ _Contoh 2: wm youtube | creative_`,
       `Maaf, terjadi kesalahan saat memproses permintaan Anda. Coba lagi nanti.\n\nError: ${error.message}`,
     );
   } finally {
+    // Dulu berkas unduhan tidak pernah dihapus dan menumpuk di tmp/.
     if (mediaPath) fs.rmSync(mediaPath, { force: true });
   }
 }
