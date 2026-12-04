@@ -6,6 +6,7 @@ export const TEKS_VITUR_BARU = `┏━『 *VITUR BARU* 』
 ┣⌬ .sa — lebih cepat dan lancar, audio sampai 30 detik
 ┣⌬ Perbaikan audio stiker .sa, log console .sa / .wm lebih rapi
 ┣⌬ .upch (Owner) — upload media langsung ke Saluran WhatsApp
+┣⌬ Chat pribadi khusus owner & premium — user lain diperingatkan 3x, lalu diblokir otomatis
 ┃
 ┣⌬ *Fitur*
 ┣⌬ .cek — cek kualitas video

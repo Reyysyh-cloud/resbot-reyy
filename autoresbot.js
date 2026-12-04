@@ -28,6 +28,7 @@ import { reloadPlugins } from './lib/plugins.js';
 import { logCustom } from './lib/logger.js';
 import { createBoundedMap } from './lib/boundedStore.js';
 import { isDestinationAllowed } from './lib/destination.js';
+import { jagaChatPribadi } from './lib/chatPribadi.js';
 import { isAccGroup } from './lib/accGroups.js';
 import { devDetect } from './lib/devlog.js';
 import { chatBerhenti, chatSelesai, chatTahap, chatError, jejakAktif } from './lib/trace.js';
@@ -126,6 +127,19 @@ async function processMessage(sock, messageInfo) {
         messageInfo,
       );
       return;
+    }
+
+    // Chat pribadi hanya untuk owner & premium (.addprem); user lain diperingatkan lalu diblokir.
+    if (!isGroup && !isOwnerUsers && !isPremiumUsers && !modeSetup) {
+      const lanjut = await jagaChatPribadi(sock, messageInfo);
+      if (!lanjut) {
+        chatBerhenti(
+          'Chat pribadi VIP',
+          'chat pribadi hanya untuk owner & premium (lib/chatPribadi.js)',
+          messageInfo,
+        );
+        return;
+      }
     }
 
     if (isGroup && !isOwnerUsers && !isAccGroup(remoteJid) && !modeSetup) {
