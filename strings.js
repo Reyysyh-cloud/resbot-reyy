@@ -1,3 +1,11 @@
+import { modePercobaan } from './lib/modeBot.js';
+
+// Pesan limit habis: mode percobaan -> ajak berlangganan; mode bebas -> pesan resmi (ketik .claim).
+const PESAN_LIMIT_PERCOBAAN =
+  '⚠️ _Limit percobaan bot kamu sudah habis._ Silakan berlangganan bot kami melalui situs web resmi kami *autoresbot.com*';
+const PESAN_LIMIT_BEBAS =
+  '⚠️ _Limit kamu sudah habis_ \n\n_Ketik *.claim* untuk mendapatkan limit_ _Atau 💎 Berlangganan Member Premium agar limitmu tanpa batas_';
+
 const mess = {
   game: {
     isPlaying: '⚠️ _Permainan sedang berlangsung._ Ketik *nyerah* untuk mengakhiri permainan.',
@@ -9,8 +17,9 @@ const mess = {
     isPremium: '⚠️ _Perintah ini Hanya Untuk pengguna premium._',
     isAdmin: '⚠️ _Perintah ini Hanya Untuk Admin_',
     isGroup: '⚠️ _Perintah ini Hanya digunakan di grup_',
-    limit:
-      '⚠️ _Limit percobaan bot kamu sudah habis._ Silakan berlangganan bot kami melalui situs web resmi kami *autoresbot.com*',
+    limit: modePercobaan() ? PESAN_LIMIT_PERCOBAAN : PESAN_LIMIT_BEBAS,
+    fiturTerkunci:
+      '⚠️ _Fitur ini dinonaktifkan di bot percobaan._ Silakan berlangganan bot kami melalui situs web resmi kami *autoresbot.com*',
     ajakGrup: (link) =>
       link
         ? `👋 Halo! Bot ini hanya bisa dipakai di *grup*.\n\nSilakan bergabung ke grup kami lalu gunakan bot di sana:\n${link}`

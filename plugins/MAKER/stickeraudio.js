@@ -53,6 +53,7 @@ import mess from '../../strings.js';
 import { isOwner, isPremiumUser, findUser, updateUser } from '../../lib/users.js';
 import { findGroup } from '../../lib/group.js';
 import { imageToWebp, writeExif, BATAS_STIKER_ANIMASI } from '../../lib/exif.js';
+import { modePercobaan } from '../../lib/modeBot.js';
 import {
   downloadQuotedMedia,
   downloadMedia,
@@ -100,12 +101,6 @@ const DURASI_MAKS = 30;
 const GAMBAR_ANIMASI = true;
 
 function fileSementara(ext) {
-  // ffmpeg tidak membuat folder sendiri. Kalau tmp/sistem hilang, hasilnya "No such file or directory".
-  try {
-    fs.mkdirSync(os.tmpdir(), { recursive: true });
-  } catch {
-    // penulisan di bawah yang akan melaporkan errornya
-  }
   return path.join(os.tmpdir(), `sa_${crypto.randomBytes(6).toString('hex')}.${ext}`);
 }
 
@@ -754,6 +749,8 @@ const BIAYA_LIMIT = 1;
 
 /** Data user yang perlu dipotong limitnya, atau null bila bebas limit. */
 async function userBerlimit(senderLid, remoteJid) {
+  // Mode percobaan: jatah sudah dihitung per perintah di autoresbot.js, jadi .sa tidak memakai limit lagi.
+  if (modePercobaan()) return null;
   if (!senderLid || isPremiumUser(senderLid) || isOwner(senderLid)) return null;
   const grup = await findGroup(remoteJid);
   if (grup?.fitur?.premium && new Date(grup.fitur.premium) > new Date()) return null;

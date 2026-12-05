@@ -29,6 +29,8 @@ import { logCustom } from './lib/logger.js';
 import { createBoundedMap } from './lib/boundedStore.js';
 import { isDestinationAllowed } from './lib/destination.js';
 import { jagaChatPribadi } from './lib/chatPribadi.js';
+import { modePercobaan, PERINTAH_TERKUNCI } from './lib/modeBot.js';
+import { pakaiPercobaan } from './lib/percobaan.js';
 import { isAccGroup } from './lib/accGroups.js';
 import { devDetect } from './lib/devlog.js';
 import { chatBerhenti, chatSelesai, chatTahap, chatError, jejakAktif } from './lib/trace.js';
@@ -231,6 +233,59 @@ async function processMessage(sock, messageInfo) {
       const settingGroups = await findGroup(remoteJid);
       if (settingGroups?.fitur?.premium && new Date(settingGroups.fitur.premium) > new Date()) {
         isGrubPremium = true;
+      }
+
+      // ─── Mode percobaan: tiap user maksimal MAKS_PERCOBAAN perintah (lib/modeBot.js) ───
+      if (modePercobaan()) {
+        if (!isPremiumUsers && !isOwnerUsers) {
+          if (PERINTAH_TERKUNCI.includes(cmd)) {
+            chatBerhenti(`Plugin ${cmd}`, 'fitur dikunci di bot percobaan', infoPlugin);
+            await sock.sendMessage(
+              remoteJid,
+              { text: mess.general.fiturTerkunci },
+              { quoted: message },
+            );
+            return false;
+          }
+
+          if (!isGrubPremium) {
+            const jatah = pakaiPercobaan(senderLid);
+            if (!jatah.ok) {
+              logTracking('Handler - Percobaan habis ');
+              chatBerhenti(`Plugin ${cmd}`, 'jatah percobaan user habis', infoPlugin);
+              await sock.sendMessage(remoteJid, { text: mess.general.limit }, { quoted: message });
+              return false;
+            }
+          }
+        }
+        return true;
+      }
+
+      // ─── Mode bebas: limit seperti rilis resmi 5.5.1 (habis -> user bebas .claim) ───
+      if (!isPremiumUsers && !isOwnerUsers && plugin.limitDeduction && !isGrubPremium) {
+        try {
+          const dataUsers = await findUser(senderLid, 'Debug 1');
+          if (!dataUsers) {
+            chatBerhenti(`Plugin ${cmd}`, `data user ${senderLid} tidak ditemukan`, infoPlugin);
+            return false;
+          }
+
+          const [docId, userData] = dataUsers;
+
+          const isLimitExceeded = userData.limit < plugin.limitDeduction || userData.limit < 1;
+          if (isLimitExceeded) {
+            logTracking('Handler - Limit habis ');
+            chatBerhenti(`Plugin ${cmd}`, 'limit user habis', infoPlugin);
+            await sock.sendMessage(remoteJid, { text: mess.general.limit }, { quoted: message });
+            return false;
+          }
+
+          await updateUser(senderLid, {
+            limit: userData.limit - plugin.limitDeduction,
+          });
+        } catch (error) {
+          console.error(`Terjadi kesalahan saat mengurangi limit pengguna: ${error.message}`);
+        }
       }
 
       return true;
