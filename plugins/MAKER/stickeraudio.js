@@ -101,6 +101,12 @@ const DURASI_MAKS = 30;
 const GAMBAR_ANIMASI = true;
 
 function fileSementara(ext) {
+  // ffmpeg tidak membuat folder sendiri. Kalau tmp/sistem hilang, hasilnya "No such file or directory".
+  try {
+    fs.mkdirSync(os.tmpdir(), { recursive: true });
+  } catch {
+    // penulisan di bawah yang akan melaporkan errornya
+  }
   return path.join(os.tmpdir(), `sa_${crypto.randomBytes(6).toString('hex')}.${ext}`);
 }
 

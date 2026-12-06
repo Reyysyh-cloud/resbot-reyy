@@ -1,7 +1,7 @@
 import { getGroupMetadata } from '../../lib/cache.js';
 import { isOwner } from '../../lib/users.js';
 import { getContextInfo, extractMedia } from '../../lib/utils.js';
-import { ambilHash, simpanHasil } from '../../lib/moderasiMedia.js';
+import { ambilHash, catatTerakhir, simpanHasil } from '../../lib/moderasiMedia.js';
 
 const bagian = (jid) =>
   String(jid || '')
@@ -43,6 +43,7 @@ async function handle(sock, messageInfo) {
     }
 
     simpanHasil(hash, true, 'manual');
+    catatTerakhir(remoteJid, { hash, jenis: media.mediaType, kunci: null });
 
     await sock.sendMessage(remoteJid, {
       delete: {

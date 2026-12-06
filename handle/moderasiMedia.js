@@ -6,6 +6,7 @@ import { findGroup, updateGroup } from '../lib/group.js';
 import {
   ambilHash,
   cariHasil,
+  catatTerakhir,
   moderasiAktif,
   periksaGambar,
   simpanHasil,
@@ -118,6 +119,7 @@ async function prosesAntimedia(sock, messageInfo) {
     const nama = `@${String(sender || '').split('@')[0]}`;
     const alasan = ALASAN_TEKS[hasil.kategori] || 'konten dewasa';
     const kunci = senderLid || sender;
+    catatTerakhir(remoteJid, { hash, jenis: media.mediaType, kunci });
     const jumlah = await catatPelanggaran(remoteJid, kunci);
 
     if (jumlah < BATAS_PELANGGARAN) {
