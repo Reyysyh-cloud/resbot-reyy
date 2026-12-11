@@ -32,20 +32,19 @@ function getUserRole(sender) {
 function formatMenu(title, items) {
   const formattedItems = items.map((item) => {
     if (typeof item === 'string') {
-      return `┣⌬ ${item}`;
+      return `• ${item}`;
     }
 
     if (typeof item === 'object' && item.command && item.description) {
-      return `┣⌬ ${item.command} ${item.description}`;
+      return `• ${item.command} ${item.description}`;
     }
 
-    return '┣⌬ [Invalid item]';
+    return '• [Invalid item]';
   });
 
-  return `┏━『 *${title.toUpperCase()}* 』
-┃
-${formattedItems.join('\n')}
-┗━━━━━━━◧`;
+  return `*${title.toUpperCase()}*
+
+${formattedItems.join('\n')}`;
 }
 
 const GAME_BARU = [
@@ -92,12 +91,11 @@ function gabungMenu(menuData) {
 
 function buildMainMenu(menuData) {
   return `
-┏━『 *MENU UTAMA* 』
-┃
+*MENU UTAMA*
+
 ${[...Object.keys(menuData), KATEGORI_VITUR]
-  .map((key) => `┣⌬ ${key}`)
+  .map((key) => `• ${key}`)
   .join('\n')}
-┗━━━━━━━◧
 
 _Ketik nama kategori untuk melihat isinya._
 _Contoh: *.menu ai* atau *.allmenu* untuk menampilkan semua menu_`;
