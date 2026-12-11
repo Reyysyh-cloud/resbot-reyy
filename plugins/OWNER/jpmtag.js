@@ -1,4 +1,5 @@
 import { groupFetchAllParticipating } from "../../lib/cache.js";
+import { setBlacklist } from "../../lib/jpmBlacklist.js";
 import { downloadQuotedMedia, downloadMedia } from "../../lib/utils.js";
 import fs from "fs";
 import path from "path";
@@ -75,15 +76,25 @@ async function handle(sock, messageInfo) {
       );
     }
 
-    const groupIds = Object.values(groupFetchAll)
+    const semuaGrupId = Object.values(groupFetchAll)
       .filter((group) => group.isCommunity == false)
       .map((group) => group.id);
+
+    // Grup yang diblacklist lewat .addbl dilewati
+    const blacklist = setBlacklist();
+    const groupIds = semuaGrupId.filter((id) => !blacklist.has(id));
+    const dilewati = semuaGrupId.length - groupIds.length;
 
     if (groupIds.length === 0) {
       isRunning = false;
       return await sock.sendMessage(
         remoteJid,
-        { text: `⚠️ Tidak ada grup dengan kondisi yang sesuai ditemukan.` },
+        {
+          text:
+            dilewati > 0
+              ? `⚠️ Semua grup ada di blacklist JPM. Cek dengan *${prefix}listbl*.`
+              : `⚠️ Tidak ada grup dengan kondisi yang sesuai ditemukan.`,
+        },
         { quoted: message }
       );
     }
@@ -146,7 +157,11 @@ async function handle(sock, messageInfo) {
 
     await sock.sendMessage(
       remoteJid,
-      { text: `✅ Pesan berhasil dikirim ke ${groupIds.length} grup` },
+      {
+        text: `✅ Pesan berhasil dikirim ke ${groupIds.length} grup${
+          dilewati > 0 ? ` (${dilewati} grup blacklist dilewati)` : ""
+        }`,
+      },
       { quoted: message }
     );
   } catch (error) {

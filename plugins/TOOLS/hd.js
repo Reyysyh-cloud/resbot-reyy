@@ -32,7 +32,8 @@ async function handle(sock, messageInfo) {
   try {
     const mediaType = isQuoted ? isQuoted.type : type;
     if (mediaType !== 'image') {
-      return await reply(m, `⚠️ _Kirim/Balas gambar dengan caption *${prefix + command}*_`);
+      const petunjukVideo = mediaType === 'video' ? `\n\n_Untuk video pakai *${prefix}hdvideo*._` : '';
+      return await reply(m, `⚠️ _Kirim/Balas gambar dengan caption *${prefix + command}*_${petunjukVideo}`);
     }
 
     await sock.sendMessage(remoteJid, {

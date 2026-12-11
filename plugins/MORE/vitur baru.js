@@ -17,6 +17,8 @@ export const TEKS_VITUR_BARU = `┏━『 *VITUR BARU* 』
 ┣⌬ .aturan — lihat aturan grup
 ┣⌬ .aturan set <teks> — atur aturan grup (admin)
 ┣⌬ .warn @user — beri peringatan, 3x dikeluarkan dari grup
+┣⌬ .hdvideo — perjelas video (maks 60 detik; .hdvideo doc = kirim sebagai dokumen)
+┣⌬ .addbl / .delbl / .listbl — blacklist grup agar dilewati .jpm dan .jpmtag (owner)
 ┣⌬ .jomok — balas stiker/foto yang lolos, lalu ketik ini (admin)
 ┣⌬ .bukanjomok — batalkan stiker/foto yang salah ditandai jomok (admin)
 ┃
