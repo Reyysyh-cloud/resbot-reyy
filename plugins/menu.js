@@ -89,16 +89,21 @@ function gabungMenu(menuData) {
   return hasil;
 }
 
+// Urutan kategori di menu utama. Dipakai untuk tampilan dan untuk .menu <nomor>.
+function daftarKategoriMenu(menuData) {
+  return [...Object.keys(menuData), KATEGORI_VITUR];
+}
+
 function buildMainMenu(menuData) {
   return `
 *MENU UTAMA*
 
-${[...Object.keys(menuData), KATEGORI_VITUR]
-  .map((key) => `• ${key}`)
+${daftarKategoriMenu(menuData)
+  .map((key, i) => `${i + 1}. ${key}`)
   .join('\n')}
 
-_Ketik nama kategori untuk melihat isinya._
-_Contoh: *.menu ai* atau *.allmenu* untuk menampilkan semua menu_`;
+_Ketik nomor atau nama kategori._
+_Contoh: *.menu 3* atau *.menu ai*, *.allmenu* untuk menampilkan semua menu_`;
 }
 
 function buildAllMenu(pushName, roleUser, date, menuData) {
@@ -198,11 +203,16 @@ async function handle(sock, messageInfo) {
 
   const date = getCurrentDate();
 
-  const category = ['game', 'games'].includes(command)
-    ? 'games'
-    : (content || '').toLowerCase();
-
   const menuData = gabungMenu(await loadMenuOnce());
+
+  let category = ['game', 'games'].includes(command)
+    ? 'games'
+    : (content || '').trim().toLowerCase();
+
+  // .menu <nomor> membuka kategori bernomor itu di menu utama
+  if (/^\d{1,3}$/.test(category)) {
+    category = daftarKategoriMenu(menuData)[Number(category) - 1] || category;
+  }
 
   if (category === KATEGORI_VITUR) {
     await reply(m, TEKS_VITUR_BARU);
