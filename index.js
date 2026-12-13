@@ -97,6 +97,9 @@ if (major < 20) {
     initDatabase();
     console.log('[✔] SQLite database ready.');
 
+    const { initBackupCron } = await import('./lib/backupCron.js');
+    initBackupCron();
+
     try {
       const { sinkronkanZapo } = await import('./lib/zapoUpdater.js');
       await sinkronkanZapo({ autoUpdate: AUTO_UPDATE_ZAPO });

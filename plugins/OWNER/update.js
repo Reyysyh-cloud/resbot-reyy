@@ -4,7 +4,7 @@ import axios from 'axios';
 import extract from 'extract-zip';
 import fse from 'fs-extra';
 
-const serverUrl = 'https://github.com/Reyysyh-cloud/resbot-reyy/archive/refs/heads/main.zip';
+const serverUrl = 'https://github.com/Reyysyh-cloud/autoresbot-publis-beta-tes-reyy/archive/refs/heads/main.zip';
 
 const WHITELIST = new Set([
   'config.js',
