@@ -2,7 +2,8 @@ import { findUser, updateUser } from '../../lib/users.js';
 import { sendMessageWithMention } from '../../lib/utils.js';
 
 async function handle(sock, messageInfo) {
-  const { remoteJid, message, content, prefix, command, senderLid, senderType } = messageInfo;
+  const { remoteJid, message, content, prefix, command, senderLid, senderType, mentionedJid, isQuoted } =
+    messageInfo;
 
   if (!content?.trim()) {
     const tex =
@@ -13,7 +14,14 @@ async function handle(sock, messageInfo) {
     return sock.sendMessage(remoteJid, { text: tex }, { quoted: message });
   }
 
-  const [rawNumber, rawMoney] = content.split(' ').map((s) => s.trim());
+  // Jumlah = kata terakhir (spasi ganda setelah mention tidak masalah).
+  // Target = mention, atau pesan yang di-reply, atau kata pertama (me / nomor).
+  const parts = content.trim().split(/\s+/);
+  const rawMoney = parts[parts.length - 1];
+  const rawNumber =
+    parts[0].toLowerCase() === 'me' && parts.length > 1
+      ? 'me'
+      : mentionedJid?.[0] || isQuoted?.sender || (parts.length > 1 ? parts[0] : null);
 
   if (!rawNumber || !rawMoney) {
     return sock.sendMessage(
