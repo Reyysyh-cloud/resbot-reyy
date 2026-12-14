@@ -38,58 +38,69 @@ const getAchievementBadge = (achievement) => {
   return achievementsList.includes(achievement) ? `./${achievement}.png` : './gamers.png';
 };
 
-async function handle(sock, messageInfo) {
-  try {
-    const { remoteJid, isGroup, message, sender, senderLid, pushName } = messageInfo;
-    const Nosender = senderLid.split('@')[0];
+const angka = (id) => String(id).split('@')[0].split(':')[0];
 
-    const dataUsers = await findUser(senderLid);
-    if (!dataUsers) return;
+/**
+ * Kirim kartu profil. `target` = id (LID/jid) pemilik kartu; kosong = pengirim sendiri.
+ * Dipakai juga oleh .cekuser.
+ */
+export async function kirimKartuProfil(sock, messageInfo, target) {
+  const { remoteJid, isGroup, message, sender, senderLid, pushName } = messageInfo;
+  const idTarget = target || senderLid;
+  const diriSendiri = angka(idTarget) === angka(senderLid);
+  const Nosender = angka(idTarget);
 
-    const [docId, userData] = dataUsers;
+  const dataUsers = await findUser(idTarget);
+  if (!dataUsers?.[1]) {
+    return sock.sendMessage(remoteJid, { text: '❌ User tidak ditemukan' }, { quoted: message });
+  }
+  const userData = dataUsers[1];
 
-    if (!isGroup) {
-      await sock.sendMessage(remoteJid, { text: 'Gunakan .me2 ya kak' }, { quoted: message });
-      return;
-    }
+  await sock.sendMessage(remoteJid, { react: { text: '⏰', key: message.key } });
 
-    await sock.sendMessage(remoteJid, {
-      react: { text: '⏰', key: message.key },
-    });
-
-    const groupMetadata = await getGroupMetadata(sock, remoteJid);
-    const participants = groupMetadata.participants;
-    const isAdmin = participants.some(
-      (p) => (p.phoneNumber === sender || p.id === senderLid) && p.admin,
+  let roleInGrub = '-';
+  if (isGroup) {
+    const { participants } = await getGroupMetadata(sock, remoteJid);
+    const admin = participants.some(
+      (p) =>
+        p.admin &&
+        [p.id, p.lid, p.phoneNumber].some((x) => x && angka(x) === Nosender),
     );
+    roleInGrub = admin ? 'Admin' : 'Member';
+  }
 
-    const roleInGrub = isAdmin ? 'Admin' : 'Member';
-    const role = isOwner(senderLid)
-      ? 'Owner'
-      : isPremiumUser(senderLid)
-        ? 'Premium'
-        : userData.role;
+  const role = isOwner(idTarget)
+    ? 'Owner'
+    : isPremiumUser(idTarget)
+      ? 'Premium'
+      : userData.role;
 
-    const ppUser = await getProfilePictureUrl(sock, senderLid);
-    const flag = getCountryFlag(senderLid);
-    const achievement = getAchievementBadge(userData.achievement);
+  const api = new ApiAutoresbot(config.APIKEY);
+  const buffer = await api.getBuffer('/api/maker/profile4', {
+    name: userData.username || (diriSendiri ? pushName : Nosender),
+    level_cache: userData.level_cache || 0,
+    nosender: Nosender,
+    role,
+    level: userData.level || 0,
+    money: userData.money || 0,
+    limit: userData.limit || 0,
+    roleInGrub,
+    flag: getCountryFlag(Nosender),
+    badge: getAchievementBadge(userData.achievement),
+    pp: await getProfilePictureUrl(sock, idTarget),
+  });
 
-    const api = new ApiAutoresbot(config.APIKEY);
-    const buffer = await api.getBuffer('/api/maker/profile4', {
-      name: userData.username || pushName,
-      level_cache: userData.level_cache || 0,
-      nosender: Nosender,
-      role,
-      level: userData.level || 0,
-      money: userData.money || 0,
-      limit: userData.limit || 0,
-      roleInGrub,
-      flag,
-      badge: achievement,
-      pp: ppUser,
-    });
+  await sock.sendMessage(remoteJid, { image: buffer, caption: '' }, { quoted: message });
+}
 
-    await sock.sendMessage(remoteJid, { image: buffer, caption: '' }, { quoted: message });
+async function handle(sock, messageInfo) {
+  const { remoteJid, isGroup, message, mentionedJid, isQuoted } = messageInfo;
+  try {
+    if (!isGroup) {
+      return sock.sendMessage(remoteJid, { text: 'Gunakan .me2 ya kak' }, { quoted: message });
+    }
+    // .me @user atau balas pesan user lalu .me -> kartu milik user itu
+    await kirimKartuProfil(sock, messageInfo, mentionedJid?.[0] || isQuoted?.sender);
   } catch (error) {
     console.error('Error in handle function:', error.message);
   }

@@ -1,54 +1,26 @@
-import { findUser } from '../../lib/users.js';
-import { sendMessageWithMention, convertToJid } from '../../lib/utils.js';
+import { kirimKartuProfil } from '../GROUP/me.js';
 
 async function handle(sock, messageInfo) {
-  const { remoteJid, message, content, prefix, command, senderType } = messageInfo;
+  const { remoteJid, message, content, prefix, command, mentionedJid, isQuoted } = messageInfo;
 
-  if (!content?.trim()) {
+  // Target: mention, atau pesan yang di-reply, atau nomor yang diketik
+  const nomor = String(content || '').replace(/[^0-9]/g, '');
+  const target = mentionedJid?.[0] || isQuoted?.sender || nomor;
+
+  if (!target) {
     return sock.sendMessage(
       remoteJid,
-      {
-        text:
-          `_⚠️ Format: *${prefix + command} @tag*_\n\n` +
-          `_💬 Contoh: *${prefix + command} @628xxx*_`,
-      },
+      { text: `_⚠️ Format: *${prefix + command} @tag*_ atau balas pesan user lalu ketik *${prefix + command}*` },
       { quoted: message },
     );
   }
 
-  const targetJid = String(content || '').replace(/[^0-9]/g, '');
-
-  if (!targetJid) {
-    return sock.sendMessage(
-      remoteJid,
-      {
-        text:
-          `_❌ Target tidak valid_\n\n` +
-          `_Gunakan mention atau nomor_\n` +
-          `_Contoh: *${prefix + command} @tag*_`,
-      },
-      { quoted: message },
-    );
+  try {
+    await kirimKartuProfil(sock, messageInfo, target);
+  } catch (error) {
+    console.error('Error cekuser:', error.message);
+    await sock.sendMessage(remoteJid, { text: '❌ Gagal menampilkan profil.' }, { quoted: message });
   }
-
-  const dataUsers = await findUser(targetJid);
-
-  if (!dataUsers || !dataUsers[1]) {
-    return sock.sendMessage(remoteJid, { text: `_❌ User tidak ditemukan_` }, { quoted: message });
-  }
-
-  const [, userData] = dataUsers;
-
-  const number = await convertToJid(sock, targetJid);
-
-  const text = `✅ *Informasi User*
-
-👤 *ID:* @${number.split('@')[0]}
-💎 *Limit:* ${userData.limit || 0}
-💰 *Money:* ${userData.money || 0}
-⭐ *Level:* ${userData.level || 0}`;
-
-  await sendMessageWithMention(sock, remoteJid, text, message, senderType);
 }
 
 export default {
