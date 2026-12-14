@@ -3,7 +3,7 @@ const ApiAutoresbot = ApiAutoresbotModule.default || ApiAutoresbotModule;
 
 import config from '../../config.js';
 
-import { findUser, isOwner, isPremiumUser } from '../../lib/users.js';
+import { findUser, resolveUser, isOwner, isPremiumUser } from '../../lib/users.js';
 import { getGroupMetadata, getProfilePictureUrl } from '../../lib/cache.js';
 
 const getCountryFlag = (sender) => {
@@ -45,15 +45,44 @@ const angka = (id) => String(id).split('@')[0].split(':')[0];
  * Dipakai juga oleh .cekuser.
  */
 export async function kirimKartuProfil(sock, messageInfo, target) {
-  const { remoteJid, isGroup, message, sender, senderLid, pushName } = messageInfo;
-  const idTarget = target || senderLid;
+  const { remoteJid, isGroup, message, senderLid, pushName } = messageInfo;
+  let idTarget = target || senderLid;
+
+  // Target berupa nomor / username yang diketik (tanpa '@') -> hanya CARI, jangan buat akun baru.
+  // Target dari tag / reply sudah berupa jid lengkap, jadi tetap pakai findUser seperti biasa.
+  const diketik = Boolean(target) && !String(target).includes('@');
+
+  let dataUsers;
+  if (diketik) {
+    dataUsers = resolveUser(String(target));
+    if (!dataUsers?.[1]) {
+      return sock.sendMessage(
+        remoteJid,
+        {
+          text:
+            '❌ User tidak ditemukan.\n\n' +
+            '_Coba pakai @tag atau reply pesan user tersebut. ' +
+            'Pastikan user sudah pernah chat dengan bot._',
+        },
+        { quoted: message },
+      );
+    }
+    // Ganti dengan jid asli milik user supaya foto profil, role, dan admin grup bisa dicek.
+    const aliases = Array.isArray(dataUsers[1].aliases) ? dataUsers[1].aliases : [];
+    idTarget =
+      aliases.find((a) => String(a).endsWith('@s.whatsapp.net')) ||
+      aliases.find((a) => String(a).endsWith('@lid')) ||
+      aliases[0] ||
+      `${String(target).replace(/\D/g, '')}@s.whatsapp.net`;
+  } else {
+    dataUsers = await findUser(idTarget);
+    if (!dataUsers?.[1]) {
+      return sock.sendMessage(remoteJid, { text: '❌ User tidak ditemukan' }, { quoted: message });
+    }
+  }
+
   const diriSendiri = angka(idTarget) === angka(senderLid);
   const Nosender = angka(idTarget);
-
-  const dataUsers = await findUser(idTarget);
-  if (!dataUsers?.[1]) {
-    return sock.sendMessage(remoteJid, { text: '❌ User tidak ditemukan' }, { quoted: message });
-  }
   const userData = dataUsers[1];
 
   await sock.sendMessage(remoteJid, { react: { text: '⏰', key: message.key } });
@@ -94,13 +123,21 @@ export async function kirimKartuProfil(sock, messageInfo, target) {
 }
 
 async function handle(sock, messageInfo) {
-  const { remoteJid, isGroup, message, mentionedJid, isQuoted } = messageInfo;
+  const { remoteJid, isGroup, message, content, mentionedJid, isQuoted } = messageInfo;
   try {
-    if (!isGroup) {
+    // Prioritas target: @tag -> reply pesan -> nomor / username yang diketik.
+    // Contoh: .me @tag | .me (reply) | .me 6281234567890 | .me username
+    const teks = String(content || '').trim();
+    const angkaDiketik = teks.replace(/[^0-9]/g, '');
+    const targetDiketik = teks ? (angkaDiketik.length >= 8 ? angkaDiketik : teks.split(/\s+/)[0]) : null;
+    const target = mentionedJid?.[0] || isQuoted?.sender || targetDiketik || undefined;
+
+    // Tanpa target di chat pribadi -> arahkan ke .me2. Dengan target, boleh di mana saja.
+    if (!isGroup && !target) {
       return sock.sendMessage(remoteJid, { text: 'Gunakan .me2 ya kak' }, { quoted: message });
     }
-    // .me @user atau balas pesan user lalu .me -> kartu milik user itu
-    await kirimKartuProfil(sock, messageInfo, mentionedJid?.[0] || isQuoted?.sender);
+
+    await kirimKartuProfil(sock, messageInfo, target);
   } catch (error) {
     console.error('Error in handle function:', error.message);
   }
