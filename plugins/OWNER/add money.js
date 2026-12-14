@@ -1,4 +1,4 @@
-import { findUser, updateUser } from '../../lib/users.js';
+import { resolveUser, updateUser } from '../../lib/users.js';
 import { sendMessageWithMention } from '../../lib/utils.js';
 
 async function handle(sock, messageInfo) {
@@ -9,13 +9,14 @@ async function handle(sock, messageInfo) {
     const tex =
       `_⚠️ Format: *${prefix + command} tag 50*_\n\n` +
       `_💬 Contoh: *${prefix + command} @tag 50*_\n` +
-      `_💬 Contoh: *${prefix + command} me 100*_\n\n` +
+      `_💬 Contoh: *${prefix + command} me 100*_\n` +
+      `_💬 Atau reply pesan user lalu ketik: *${prefix + command} 100*_\n\n` +
       `_me = menambahkan money ke akun Anda sendiri_`;
     return sock.sendMessage(remoteJid, { text: tex }, { quoted: message });
   }
 
   // Jumlah = kata terakhir (spasi ganda setelah mention tidak masalah).
-  // Target = mention, atau pesan yang di-reply, atau kata pertama (me / nomor).
+  // Target = mention, atau pesan yang di-reply, atau kata pertama (me / username / nomor).
   const parts = content.trim().split(/\s+/);
   const rawMoney = parts[parts.length - 1];
   const rawNumber =
@@ -55,17 +56,31 @@ async function handle(sock, messageInfo) {
     );
   }
 
-  const dataUsers = await findUser(targetId);
-  const userData = Array.isArray(dataUsers) ? dataUsers[1] : {};
+  // PENTING: pakai resolveUser (hanya mencari), BUKAN findUser.
+  // findUser akan membuat akun baru otomatis kalau tidak ketemu,
+  // sehingga money masuk ke akun "hantu" dan bot tetap bilang berhasil.
+  const found = resolveUser(targetId);
+  if (!found) {
+    return sock.sendMessage(
+      remoteJid,
+      {
+        text:
+          `⚠️ _User *${rawNumber}* tidak ditemukan di database._\n\n` +
+          `_Gunakan @tag atau reply pesan user tersebut. ` +
+          `Pastikan user sudah pernah chat dengan bot._`,
+      },
+      { quoted: message },
+    );
+  }
 
-  const updated = await updateUser(targetId, {
-    money: (userData.money || 0) + moneyToAdd,
-  });
+  const userData = found[1] || {};
+  const newMoney = (userData.money || 0) + moneyToAdd;
 
+  const updated = updateUser(targetId, { money: newMoney });
   if (!updated) {
     return sock.sendMessage(
       remoteJid,
-      { text: `⚠️ _Pengguna dengan id ${rawNumber} tidak ditemukan._` },
+      { text: `⚠️ _Gagal menambahkan money ke ${rawNumber}._` },
       { quoted: message },
     );
   }
@@ -73,7 +88,7 @@ async function handle(sock, messageInfo) {
   await sendMessageWithMention(
     sock,
     remoteJid,
-    `✅ _Money berhasil ditambahkan ${moneyToAdd}._`,
+    `✅ _Money berhasil ditambahkan ${moneyToAdd}._\n_Total money sekarang: ${newMoney}_`,
     message,
     senderType,
   );
