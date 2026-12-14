@@ -21,6 +21,9 @@ export const TEKS_VITUR_BARU = `*VITUR BARU*
 10. .addbl / .delbl / .listbl — blacklist grup agar dilewati .jpm dan .jpmtag (owner)
 11. .jomok — balas stiker/foto yang lolos, lalu ketik ini (admin)
 12. .bukanjomok — batalkan stiker/foto yang salah ditandai jomok (admin)
+13. .order <jumlah_hari> — pesan sewa bot, menunggu konfirmasi owner
+14. .jatah — cek sisa jatah pemakaian (mode percobaan)
+15. Antiflood — kirim lebih dari 5 pesan dalam 3 detik di grup, otomatis dibisukan 5 menit
 
 *Game*
 1. .tebakblur — tebak gambar buram
@@ -39,7 +42,10 @@ export const TEKS_VITUR_BARU = `*VITUR BARU*
 7. .ceklimit — cek limit satu user
 8. .updatebot — kirim info update ke user
 9. .ajakgrup — kirim link grup ke user
-10. .upch / .upstiker — upload media ke saluran: stiker (termasuk bersuara), gambar, video, GIF, audio/VN, dokumen (reply media + link/ID saluran)`;
+10. .restore <nama_file> — pulihkan database dari backup (backup otomatis tiap 6 jam, simpan 7 terbaru)
+11. .statusapi — cek latensi dan status API (YouTube, Remini, dll.)
+12. .resetpercobaan — reset kuota percobaan satu user / semua user
+13. .upch / .upstiker — upload media ke saluran: stiker (termasuk bersuara), gambar, video, GIF, audio/VN, dokumen (reply media + link/ID saluran)`;
 
 async function handle(sock, messageInfo) {
   const { remoteJid, message } = messageInfo;
