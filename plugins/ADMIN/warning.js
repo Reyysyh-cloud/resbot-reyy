@@ -91,7 +91,7 @@ async function handle(sock, messageInfo) {
     return;
   }
 
-  if (command === "deletewarning" || command === "delwarning") {
+  if (["deletewarning", "delwarning", "delwarn"].includes(command)) {
     const userToDelete = determineUser(mentionedJid, isQuoted, content);
     if (!userToDelete) {
       return await sock.sendMessage(
@@ -105,9 +105,19 @@ async function handle(sock, messageInfo) {
       );
     }
 
-    if (daftar[userToDelete]) {
-      delete daftar[userToDelete];
-      await simpanPeringatan(remoteJid, daftar);
+    // Peringatan antimedia disimpan terpisah (pelanggaranMedia) dan kuncinya bisa LID, jadi cocokkan lewat nomor
+    const nomor = (jid) => String(jid).split("@")[0].split(":")[0];
+    const dataGrup = await findGroup(remoteJid);
+    const media = { ...(dataGrup?.fitur?.pelanggaranMedia || {}) };
+    const kunciMedia = Object.keys(media).filter((k) => nomor(k) === nomor(userToDelete));
+    const kunciWarn = Object.keys(daftar).filter((k) => nomor(k) === nomor(userToDelete));
+
+    if (kunciWarn.length || kunciMedia.length) {
+      kunciWarn.forEach((k) => delete daftar[k]);
+      kunciMedia.forEach((k) => delete media[k]);
+      if (kunciWarn.length) await simpanPeringatan(remoteJid, daftar);
+      if (kunciMedia.length)
+        await updateGroup(remoteJid, { fitur: { pelanggaranMedia: media } });
       await sendMessageWithMention(
         sock,
         remoteJid,
