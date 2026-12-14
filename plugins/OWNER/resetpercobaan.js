@@ -1,29 +1,28 @@
-import fs from 'fs';
-import path from 'path';
-
-const FILE_DATA = path.join('database', 'additional', 'percobaan.json');
+import { resetPercobaan } from '../../lib/percobaan.js';
 
 async function handle(sock, messageInfo) {
-  const { remoteJid, content, message } = messageInfo;
+  const { remoteJid, content, message, mentionedJid, isQuoted } = messageInfo;
+  const balas = (text) => sock.sendMessage(remoteJid, { text }, { quoted: message });
 
-  if (content === 'all') {
-    fs.writeFileSync(FILE_DATA, JSON.stringify({}));
-    return sock.sendMessage(remoteJid, { text: '✅ Semua jatah percobaan telah di-reset!' }, { quoted: message });
+  const isi = String(content || '').trim();
+
+  if (isi.toLowerCase() === 'all') {
+    resetPercobaan();
+    return balas('✅ Semua jatah percobaan telah di-reset!');
   }
 
-  // Jika dimasukkan nomor tertentu
-  if (content) {
-    try {
-      const data = JSON.parse(fs.readFileSync(FILE_DATA, 'utf8')) || {};
-      delete data[content];
-      fs.writeFileSync(FILE_DATA, JSON.stringify(data));
-      return sock.sendMessage(remoteJid, { text: `✅ Jatah percobaan untuk ${content} telah di-reset!` }, { quoted: message });
-    } catch (e) {
-      return sock.sendMessage(remoteJid, { text: '❌ Gagal mereset data.' }, { quoted: message });
-    }
+  // Target: mention, atau pesan yang di-reply, atau angka yang diketik
+  const target = mentionedJid?.[0] || isQuoted?.sender || isi.replace(/[^0-9]/g, '');
+  if (!target) {
+    return balas('Gunakan `.resetpercobaan all`, `.resetpercobaan @user`, atau balas pesan user lalu `.resetpercobaan`');
   }
 
-  await sock.sendMessage(remoteJid, { text: 'Gunakan `.resetpercobaan all` atau `.resetpercobaan [nomor]`' }, { quoted: message });
+  const jumlah = resetPercobaan(target);
+  return balas(
+    jumlah > 0
+      ? `✅ Jatah percobaan untuk ${String(target).split('@')[0]} telah di-reset!`
+      : `⚠️ ${String(target).split('@')[0]} belum punya catatan pemakaian (jatahnya masih penuh).`,
+  );
 }
 
 export default { handle, Commands: ['resetpercobaan'], OnlyOwner: true };
