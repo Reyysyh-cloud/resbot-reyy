@@ -6,10 +6,9 @@ const api = new ApiAutoresbot(config.APIKEY);
 import mess from '../../strings.js';
 
 import { logWithTime } from '../../lib/utils.js';
+import { addUser, removeUser, isUserPlaying } from '../../lib/tebakPemainBolaSession.js';
 
 const WAKTU_GAMES = 60;
-
-import { addUser, removeUser, isUserPlaying } from '../../database/temporary_db/tebak hewan.js';
 
 function rapikanJawaban(teks) {
   return String(teks || '')
@@ -32,8 +31,8 @@ async function handle(sock, messageInfo) {
   try {
     const response = await api.get(`/api/game/pemain-bola`);
 
-    const question_image = response.data.download_url;
-    const answer = response.data.answer;
+    const question_image = response?.data?.download_url || response?.data?.image || response?.data?.url;
+    const answer = response?.data?.answer || response?.data?.jawaban;
 
     if (!rapikanJawaban(answer)) {
       logWithTime('Tebak Pemain Bola', `Soal tidak lengkap dari server: ${JSON.stringify(response?.data)}`);
@@ -59,9 +58,8 @@ async function handle(sock, messageInfo) {
       removeUser(remoteJid);
 
       try {
-        if (mess.game_handler.waktu_habis) {
+        if (mess.game_handler?.waktu_habis) {
           const handlerTimeout = mess.game_handler.waktu_habis.replace('@answer', answer);
-
           await sock.sendMessage(remoteJid, { text: handlerTimeout }, { quoted: message });
         }
       } catch (error) {
@@ -75,14 +73,37 @@ async function handle(sock, messageInfo) {
       clearTimeout(timer);
     }
 
-    await sock.sendMessage(
-      remoteJid,
-      {
-        image: { url: question_image },
-        caption: `Sebutkan Nama Pemain Bola Di Atas\n\nWaktu : ${WAKTU_GAMES}s`,
-      },
-      { quoted: message },
-    );
+    // Unduh buffer gambar atau kirim via URL
+    if (question_image) {
+      try {
+        const resImg = await fetch(question_image, { signal: AbortSignal.timeout(15000) });
+        if (resImg.ok) {
+          const buffer = Buffer.from(await resImg.arrayBuffer());
+          await sock.sendMessage(
+            remoteJid,
+            {
+              image: buffer,
+              caption: `⚽ *TEBAK PEMAIN BOLA*\nSebutkan Nama Pemain Bola Di Atas!\n\nWaktu : ${WAKTU_GAMES}s\nKetik *nyerah* untuk menyerah.`,
+            },
+            { quoted: message },
+          );
+        } else {
+          throw new Error(`HTTP ${resImg.status}`);
+        }
+      } catch {
+        // Fallback jika fetch buffer gagal, kirim langsung via url
+        await sock.sendMessage(
+          remoteJid,
+          {
+            image: { url: question_image },
+            caption: `⚽ *TEBAK PEMAIN BOLA*\nSebutkan Nama Pemain Bola Di Atas!\n\nWaktu : ${WAKTU_GAMES}s\nKetik *nyerah* untuk menyerah.`,
+          },
+          { quoted: message },
+        );
+      }
+    } else {
+      throw new Error('URL Gambar tidak ditemukan di respon API');
+    }
 
     logWithTime('Tebak Pemain Bola', `Jawaban : ${answer}`);
   } catch (error) {
