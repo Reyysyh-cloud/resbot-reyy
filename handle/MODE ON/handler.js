@@ -10,6 +10,7 @@ import { devlog, isDevLogEnabled } from '../../lib/devlog.js';
 import { updateUser, findUser } from '../../lib/users.js';
 import { cariUltah, tandaiUcapan, pindahkanDataLama } from '../../lib/ultahGrup.js';
 import autoAi from '../../lib/autoai.js';
+import { askAI } from '../../lib/aiChat.js';
 import autoSimi from '../../lib/autosimi.js';
 import autoRusuh from '../../lib/autorusuh.js';
 import { getGroupMetadata, findParticipantLatest } from '../../lib/cache.js';
@@ -33,6 +34,7 @@ const notifiedUsers = createBoundedSet({ max: 5000, ttl: 6 * 60 * 60 * 1000 });
 const rateLimit_blacklist = createBoundedMap({ max: 5000, ttl: 60 * 60 * 1000 });
 const notifiedBlacklistUsers = createBoundedSet({ max: 5000, ttl: 6 * 60 * 60 * 1000 });
 const notifiedBirthdayUsers = createBoundedSet({ max: 5000, ttl: 24 * 60 * 60 * 1000 });
+const aiMentionBusy = new Set();
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -622,6 +624,46 @@ async function handleModeOn(sock, messageInfo) {
         }
         await deleteMessage();
         return false;
+      }
+    }
+
+    // Mention bot di grup = tanya AI tanpa perlu command .ai
+    if (isGroup && !prefix && Array.isArray(mentionedJid) && mentionedJid.length > 0) {
+      const jidDigits = (jid) => String(jid || '').split('@')[0].split(':')[0].replace(/\\D/g, '');
+      const botJids = [
+        botNumber ? `${String(botNumber).replace(/\\D/g, '')}@s.whatsapp.net` : '',
+        sock?.user?.id || '',
+        sock?.user?.lid || '',
+      ].filter(Boolean);
+      const botDigits = new Set([jidDigits(botNumber), ...botJids.map(jidDigits)].filter(Boolean));
+      const botJidSet = new Set(botJids.map((jid) => String(jid).replace(/:\\d+(?=@)/, '')));
+      const ditagBot = mentionedJid.some((jid) => {
+        const normalized = String(jid || '').replace(/:\\d+(?=@)/, '');
+        return botJidSet.has(normalized) || botDigits.has(jidDigits(jid));
+      });
+
+      if (ditagBot) {
+        const mentionKey = `${remoteJid}:${senderLid || sender}`;
+        if (aiMentionBusy.has(mentionKey)) return false;
+        aiMentionBusy.add(mentionKey);
+
+        try {
+          const teksMention = String(fullText || '')
+            .replace(/@\\d+/g, '')
+            .replace(/\\s+/g, ' ')
+            .trim();
+          const pertanyaan = teksMention || 'Seseorang menandai kamu di grup tanpa menulis pesan. Balas dengan sapaan singkat dan santai.';
+          const konteksMention = typeof isQuoted?.text === 'string' ? isQuoted.text.trim().slice(0, 1500) : '';
+          const { text } = await askAI(senderLid || sender, pertanyaan, konteksMention);
+          await sock.sendMessage(remoteJid, { text }, { quoted: message });
+          return false;
+        } catch (error) {
+          console.error('[AI MENTION]', error.message);
+          await sock.sendMessage(remoteJid, { text: 'Aduh, AI lagi error. Coba tag aku lagi sebentar ya 😅' }, { quoted: message });
+          return false;
+        } finally {
+          aiMentionBusy.delete(mentionKey);
+        }
       }
     }
 
