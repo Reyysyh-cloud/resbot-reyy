@@ -1,6 +1,6 @@
 import { claimQuestReward } from '../../lib/resbot_econ.js';
 
-export default {
+const plugin = {
   command: ['claimquest'],
   help: ['claimquest [daily/weekly] [id]'],
   tags: ['economy'],
@@ -23,4 +23,26 @@ export default {
 
     return m.reply(`🎉 **HADIAH QUEST BERHASIL DIKLAIM!**\n\n💰 Money: +${res.reward.money || 0}\n💎 Diamond: +${res.reward.diamond || 0}\n✨ XP: +${res.reward.xp || 0}`);
   }
+};
+
+// Adaptor: plugin ini ditulis gaya `command`/`run(m, ...)`, bot ini memanggil `Commands`/`handle(sock, messageInfo)`.
+export default {
+  Commands: plugin.command,
+  OnlyPremium: false,
+  OnlyOwner: false,
+  async handle(sock, messageInfo) {
+    const { remoteJid, message, senderLid, prefix, command, content } = messageInfo;
+    const text = String(content || '').trim();
+    const m = {
+      sender: senderLid,
+      reply: (teks) => sock.sendMessage(remoteJid, { text: teks }, { quoted: message }),
+    };
+    return plugin.run(m, {
+      conn: sock,
+      command,
+      args: text ? text.split(/\s+/) : [],
+      text,
+      usedPrefix: prefix,
+    });
+  },
 };

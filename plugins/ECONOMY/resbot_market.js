@@ -7,7 +7,7 @@ import {
 } from '../../lib/resbot_econ.js';
 import { findUser, updateUser } from '../../lib/users.js';
 
-export default {
+const plugin = {
   command: ['market', 'shop', 'buy', 'sell', 'price', 'diamond', 'topdiamond', 'inventory', 'inv', 'use', 'item', 'farm', 'ternak', 'belihewan', 'kandang', 'kasihmakan', 'rawat', 'panenhewan', 'jualhewan', 'ladang', 'tanam', 'siram', 'pupuk', 'panen', 'lahanku', 'belilahan', 'craft', 'resep', 'produksi', 'quest', 'dailyquest', 'event'],
   help: ['market', 'buy', 'sell', 'inventory', 'diamond', 'farm', 'ladang', 'craft', 'quest'],
   tags: ['economy'],
@@ -283,4 +283,26 @@ export default {
       return m.reply(teks);
     }
   }
+};
+
+// Adaptor: plugin ini ditulis gaya `command`/`run(m, ...)`, bot ini memanggil `Commands`/`handle(sock, messageInfo)`.
+export default {
+  Commands: plugin.command,
+  OnlyPremium: false,
+  OnlyOwner: false,
+  async handle(sock, messageInfo) {
+    const { remoteJid, message, senderLid, prefix, command, content } = messageInfo;
+    const text = String(content || '').trim();
+    const m = {
+      sender: senderLid,
+      reply: (teks) => sock.sendMessage(remoteJid, { text: teks }, { quoted: message }),
+    };
+    return plugin.run(m, {
+      conn: sock,
+      command,
+      args: text ? text.split(/\s+/) : [],
+      text,
+      usedPrefix: prefix,
+    });
+  },
 };
