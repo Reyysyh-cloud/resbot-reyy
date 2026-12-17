@@ -629,16 +629,16 @@ async function handleModeOn(sock, messageInfo) {
 
     // Mention bot di grup = tanya AI tanpa perlu command .ai
     if (isGroup && !prefix && Array.isArray(mentionedJid) && mentionedJid.length > 0) {
-      const jidDigits = (jid) => String(jid || '').split('@')[0].split(':')[0].replace(/\\D/g, '');
+      const jidDigits = (jid) => String(jid || '').split('@')[0].split(':')[0].replace(/\D/g, '');
       const botJids = [
-        botNumber ? `${String(botNumber).replace(/\\D/g, '')}@s.whatsapp.net` : '',
+        botNumber ? `${String(botNumber).replace(/\D/g, '')}@s.whatsapp.net` : '',
         sock?.user?.id || '',
         sock?.user?.lid || '',
       ].filter(Boolean);
       const botDigits = new Set([jidDigits(botNumber), ...botJids.map(jidDigits)].filter(Boolean));
-      const botJidSet = new Set(botJids.map((jid) => String(jid).replace(/:\\d+(?=@)/, '')));
+      const botJidSet = new Set(botJids.map((jid) => String(jid).replace(/:\d+(?=@)/, '')));
       const ditagBot = mentionedJid.some((jid) => {
-        const normalized = String(jid || '').replace(/:\\d+(?=@)/, '');
+        const normalized = String(jid || '').replace(/:\d+(?=@)/, '');
         return botJidSet.has(normalized) || botDigits.has(jidDigits(jid));
       });
 
@@ -649,8 +649,8 @@ async function handleModeOn(sock, messageInfo) {
 
         try {
           const teksMention = String(fullText || '')
-            .replace(/@\\d+/g, '')
-            .replace(/\\s+/g, ' ')
+            .replace(/@\d+/g, '')
+            .replace(/\s+/g, ' ')
             .trim();
           const pertanyaan = teksMention || 'Seseorang menandai kamu di grup tanpa menulis pesan. Balas dengan sapaan singkat dan santai.';
           const konteksMention = typeof isQuoted?.text === 'string' ? isQuoted.text.trim().slice(0, 1500) : '';
