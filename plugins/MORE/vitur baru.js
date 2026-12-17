@@ -1,12 +1,10 @@
 export const TEKS_VITUR_BARU = `*VITUR BARU*
 
-*Update V5.5.1*
-1. .play & .playvid — cari YouTube lebih cepat (~1 detik), API Autoresbot jadi cadangan
-2. .yts & .ytsearch — kembali normal
-3. .sa — lebih cepat dan lancar, audio sampai 30 detik
-4. Perbaikan audio stiker .sa, log console .sa / .wm lebih rapi
-5. .upch (Owner) — upload media langsung ke Saluran WhatsApp
-6. Chat pribadi khusus owner & premium — user lain diperingatkan 3x, lalu diblokir otomatis
+*Update 1.5 by Reyy Syh*
+1. .bantuan / .help / .support — buka panduan Help & Support RESBOT
+2. Bantuan otomatis — RESBOT mendeteksi keluhan atau kendala penggunaan fitur tanpa harus mengetik .bantuan
+3. Bantuan limit — panduan untuk mengecek dan mengatasi kendala jatah pemakaian
+4. Eskalasi bantuan — kendala yang belum terselesaikan diteruskan ke Owner dan Admin Grup
 
 *Fitur User (semua member)*
 1. .cek — cek kualitas video
