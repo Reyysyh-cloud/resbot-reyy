@@ -118,6 +118,7 @@ async function process(sock, messageInfo) {
 
     return true;
   } catch (error) {
+    console.error('[Users & Grub Handle] ERROR:', error); // logWithTime hanya cetak di mode development
     logWithTime('System', `Error dalam proses register: ${error?.message || error}`);
     logHandlerError(error, {
       plugin: 'handle/usersHandle.js',
