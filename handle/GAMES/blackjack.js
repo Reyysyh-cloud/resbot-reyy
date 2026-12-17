@@ -3,188 +3,177 @@ import { updateUser, findUser } from '../../lib/users.js';
 import { danger } from '../../lib/utils.js';
 import config from '../../config.js';
 
-const kartu_blackjack = ['A', '2', '3', '4', '5', '6', '7', '8', '9', 'J', 'K', 'Q'];
-const kartu_blackjack_setan = ['9', 'J', 'K', 'Q'];
+const kartu_blackjack = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+
+function getRandomCard() {
+  return kartu_blackjack[Math.floor(Math.random() * kartu_blackjack.length)];
+}
 
 function getNilaiKartu_Blackjack(kartu) {
-  return kartu.reduce((total, kartu) => {
-    if (['J', 'Q', 'K'].includes(kartu)) return total + 10;
-    if (kartu === 'A') return total + 1; // Bisa diatur menjadi 1 atau 11
-    return total + (parseInt(kartu) || 0);
-  }, 0);
+  let total = 0;
+  let jumlahAs = 0;
+
+  for (const nilai of kartu) {
+    if (nilai === 'A') {
+      total += 11;
+      jumlahAs += 1;
+    } else if (['J', 'Q', 'K'].includes(nilai)) {
+      total += 10;
+    } else {
+      total += Number(nilai) || 0;
+    }
+  }
+
+  while (total > 21 && jumlahAs > 0) {
+    total -= 10;
+    jumlahAs -= 1;
+  }
+
+  return total;
 }
 
 function getGameResult(userTotal, compTotal, taruhan, data) {
-  let resultMessage = '';
   let moneyChange = 0;
-  let action = '';
+  let action = 'lost';
+  let status = 'KAMU KALAH';
 
   if (userTotal > compTotal) {
     moneyChange = taruhan * 2;
     action = 'win';
-    resultMessage = `🎰 *KAMU MENANG* 🎰
-
-🃏 Kartu Kamu: ${data.playerCards.join(', ')}
-🎯 Total: ${userTotal}
-
-💻 Kartu Komputer: ${data.computerCards.join(', ')}
-🎯 Total: ${compTotal}
-
-💰 Kamu Dapat *+${moneyChange}*`;
+    status = 'KAMU MENANG';
   } else if (userTotal === compTotal) {
     moneyChange = taruhan;
     action = 'draw';
-
-    resultMessage = `🎰 *PEMAINAN SERI* 🎰
-
-🃏 Kartu Kamu: ${data.playerCards.join(', ')}
-🎯 Total: ${userTotal}
-
-💻 Kartu Komputer: ${data.computerCards.join(', ')}
-🎯 Total: ${compTotal}
-
-💰 Money Anda *+${moneyChange}*`;
-  } else {
-    moneyChange = taruhan;
-    action = 'lost';
-
-    resultMessage = `🎰 *KAMU KALAH* 🎰
-
-🃏 Kartu Kamu: ${data.playerCards.join(', ')}
-🎯 Total: ${userTotal}
-
-💻 Kartu Komputer: ${data.computerCards.join(', ')}
-🎯 Total: ${compTotal}
-
-💰 Money Anda *-${moneyChange}*`;
+    status = 'SERI';
   }
 
-  return { resultMessage, moneyChange, action };
+  const detail = `🎰 *${status}* 🎰
+
+🃏 Kartu Kamu: ${data.playerCards.join(', ')}
+🎯 Total: ${userTotal}
+
+💻 Kartu Komputer: ${data.computerCards.join(', ')}
+🎯 Total: ${compTotal}
+
+${action === 'win'
+    ? `💰 Hadiah dikembalikan beserta kemenangan: *+${moneyChange}*`
+    : action === 'draw'
+      ? `💰 Taruhan dikembalikan: *+${moneyChange}*`
+      : `💰 Taruhan *${taruhan}* hangus.`}`;
+
+  return { resultMessage: detail, moneyChange, action };
 }
 
 const rateLimiter = {};
 
 async function process(sock, messageInfo) {
-  const { remoteJid, pushName, fullText, message, sender, senderLid } = messageInfo;
+  const { remoteJid, pushName, fullText, message, senderLid } = messageInfo;
+
+  if (!isUserPlaying(senderLid)) return true;
+
+  const command = String(fullText || '').trim().toLowerCase();
+  const isStand = /^(\.stand|stand)$/.test(command);
+  const isHit = /^(\.hit|hit)$/.test(command);
+
+  if (!isStand && !isHit) return true;
 
   const now = Date.now();
-  const rateLimit = config.rate_limit;
+  const rateLimit = Number(config.rate_limit) || 0;
 
-  if (isUserPlaying(senderLid)) {
-    const data = getUser(senderLid);
+  if (rateLimiter[senderLid] && now - rateLimiter[senderLid] < rateLimit) {
+    danger(pushName, `Rate limit [BJ] : ${fullText}`);
+    return false;
+  }
+  rateLimiter[senderLid] = now;
 
-    const user = await findUser(senderLid, 'Debug 7');
+  const data = getUser(senderLid);
+  if (!data) return true;
 
-    const [docId, userData] = user;
+  const user = await findUser(senderLid, 'Blackjack game');
+  if (!user) {
+    removeUser(senderLid);
+    await sock.sendMessage(remoteJid, { text: 'Data pemain tidak ditemukan. Permainan dibatalkan.' }, { quoted: message });
+    return false;
+  }
 
-    if (fullText.toLowerCase().includes('stand')) {
-      if (rateLimiter[senderLid]) {
-        const timeSinceLastMessage = now - rateLimiter[senderLid];
-        if (timeSinceLastMessage < rateLimit) {
-          danger(pushName, `Rate limit : ${fullText}`);
-          return false;
-        }
-      }
-      rateLimiter[senderLid] = now;
+  const [, userData] = user;
+  const currentBalance = Number(userData.money) || 0;
+  const userTotal = getNilaiKartu_Blackjack(data.playerCards);
 
-      const userCards = data.playerCards;
-      const compCards = data.computerCards;
-
-      const userTotal = getNilaiKartu_Blackjack(userCards);
-      const compTotal = getNilaiKartu_Blackjack(compCards);
-
-      const taruhan = data.taruhan;
-
-      const { resultMessage, moneyChange, action } = getGameResult(
-        userTotal,
-        compTotal,
-        taruhan,
-        data,
+  if (isHit) {
+    if (userTotal >= 21) {
+      await sock.sendMessage(
+        remoteJid,
+        { text: userTotal === 21
+          ? 'Kartu kamu sudah 21. Jangan ambil kartu lagi. Ketik *.stand* untuk menyelesaikan permainan.'
+          : 'Total kartu kamu sudah melewati 21. Permainan selesai.' },
+        { quoted: message },
       );
-
-      const currentBalance = userData.money || 0;
-      const actions = {
-        win: currentBalance + moneyChange,
-        lost: currentBalance,
-        draw: currentBalance + moneyChange,
-      };
-
-      const newBalance =
-        actions[action] ??
-        (() => {
-          throw new Error(`Unknown action: ${action}`);
-        })();
-
-      updateUser(senderLid, { money: newBalance });
-
-      removeUser(senderLid);
-
-      await sock.sendMessage(remoteJid, { text: resultMessage }, { quoted: message });
-
+      if (userTotal > 21) removeUser(senderLid);
       return false;
-    } else if (fullText.toLowerCase().includes('hit')) {
-      if (rateLimiter[senderLid]) {
-        const timeSinceLastMessage = now - rateLimiter[senderLid];
-        if (timeSinceLastMessage < rateLimit) {
-          danger(pushName, `Rate limit [BJ] : ${fullText}`);
-          return false;
-        }
-      }
-      rateLimiter[senderLid] = now;
+    }
 
-      let userkartu3 = kartu_blackjack[Math.floor(Math.random() * kartu_blackjack.length)];
+    data.playerCards.push(getRandomCard());
+    const newUserTotal = getNilaiKartu_Blackjack(data.playerCards);
 
-      const totalBiji = getNilaiKartu_Blackjack(data.playerCards);
-      if (totalBiji > 13 && data.mode == 'setan') {
-        userkartu3 =
-          kartu_blackjack_setan[Math.floor(Math.random() * kartu_blackjack_setan.length)];
-      }
-
-      if (data.mode == 'hard' && userData.money > 10000 && totalBiji > 13) {
-        userkartu3 =
-          kartu_blackjack_setan[Math.floor(Math.random() * kartu_blackjack_setan.length)];
-      }
-
-      data.playerCards.push(userkartu3);
-
-      const userTotal = getNilaiKartu_Blackjack(data.playerCards);
-      const compTotal = getNilaiKartu_Blackjack(data.computerCards);
-
-      if (userTotal > 21) {
-        const taruhan = data.taruhan;
-        const resultMessage = `🎰 *KAMU KALAH* 🎰
+    if (newUserTotal > 21) {
+      const resultMessage = `🎰 *KAMU BUST / KALAH* 🎰
 
 🃏 Kartu Kamu: ${data.playerCards.join(', ')}
-🎯 Total: ${userTotal}
+🎯 Total: ${newUserTotal}
 
 💻 Kartu Komputer: ${data.computerCards.join(', ')}
-🎯 Total: ${compTotal}
+🎯 Total: ${getNilaiKartu_Blackjack(data.computerCards)}
 
-💰 Money Anda *-${taruhan}*`;
+💰 Taruhan *${data.taruhan}* hangus. Total kamu melewati 21.`;
 
-        removeUser(senderLid);
+      removeUser(senderLid);
+      await sock.sendMessage(remoteJid, { text: resultMessage }, { quoted: message });
+    } else {
+      const instruksi = newUserTotal === 21
+        ? 'Kamu mendapat 21. Ketik *.stand* untuk menyelesaikan permainan.'
+        : 'Ketik *.hit* untuk mengambil kartu lagi atau *.stand* untuk berhenti.';
 
-        await sock.sendMessage(remoteJid, { text: resultMessage }, { quoted: message });
-      } else {
-        const resultMessage = `🎰 *BLACKJACK* 🎰
+      await sock.sendMessage(
+        remoteJid,
+        { text: `🎰 *BLACKJACK* 🎰
 
 🃏 Kartu Kamu: ${data.playerCards.join(', ')}
-🎯 Total: ${userTotal}
+🎯 Total: ${newUserTotal}
 
 💻 Kartu Komputer: ${data.computerCards[0]}, ?
 
-💰 Taruhan: ${data.taruhan}
-
-Ketik *.hit* untuk mengambil kartu tambahan atau *.stand* untuk mengakhiri giliran`;
-
-        await sock.sendMessage(remoteJid, { text: resultMessage }, { quoted: message });
-      }
-
-      return false;
+${instruksi}` },
+        { quoted: message },
+      );
     }
+
+    return false;
   }
 
-  return true;
+  // Dealer membuka kartu kedua dan mengambil kartu sampai total minimal 17.
+  while (getNilaiKartu_Blackjack(data.computerCards) < 17) {
+    data.computerCards.push(getRandomCard());
+  }
+
+  const finalUserTotal = getNilaiKartu_Blackjack(data.playerCards);
+  const compTotal = getNilaiKartu_Blackjack(data.computerCards);
+  const { resultMessage, moneyChange, action } = getGameResult(
+    finalUserTotal,
+    compTotal,
+    data.taruhan,
+    data,
+  );
+
+  const newBalance = action === 'win' || action === 'draw'
+    ? currentBalance + moneyChange
+    : currentBalance;
+
+  await updateUser(senderLid, { money: newBalance });
+  removeUser(senderLid);
+
+  await sock.sendMessage(remoteJid, { text: resultMessage }, { quoted: message });
+  return false;
 }
 
 export const name = 'Blackjack';
