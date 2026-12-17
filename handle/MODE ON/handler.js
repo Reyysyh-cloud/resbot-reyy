@@ -627,6 +627,77 @@ async function handleModeOn(sock, messageInfo) {
       }
     }
 
+    // Auto Help & Support: deteksi keluhan fitur/limit tanpa command.
+    if (!prefix && typeof fullText === 'string' && fullText.trim()) {
+      const supportText = fullText.trim();
+      const supportIntent = /\b(limit|kuota|habis|kehabisan|error|gagal|rusak|tidak bisa|nggak bisa|gak bisa|gabisa|bingung|cara pakai|cara menggunakan|bantuan|tolong|fitur|vitur|kenapa|masalah|kendala|tidak jalan|ga jalan|gak jalan|ngadat|tidak berfungsi)\b/i.test(supportText);
+      if (supportIntent && !isBot) {
+        const supportKey = `help-support:${remoteJid}:${senderLid || sender}`;
+        const lastSupport = rateLimit_blacklist.get(supportKey);
+        if (!lastSupport || now - lastSupport > 15000) {
+          rateLimit_blacklist.set(supportKey, now);
+          const account = findUser(senderLid || sender, 'help support');
+          const accountData = account?.[1] || {};
+          const remainingLimit = Number(accountData.limit) || 0;
+          const wantsHuman = /\b(admin|owner|manusia|orang|operator|lapor|eskalasi|hubungi|cs)\b/i.test(supportText);
+          const supportContext = [
+            'Kamu sedang menjalankan RESBOT Help & Support.',
+            'Bantu anggota memakai fitur bot dan mengatasi kendala berdasarkan fakta berikut.',
+            'Panduan: .menu atau .allmenu untuk daftar fitur, .me untuk detail akun.',
+            'Limit tersimpan di database dan tidak memiliki jadwal reset otomatis yang diketahui.',
+            'Sisa limit anggota saat ini: ' + remainingLimit + '.',
+            'Pembelian limit: .buylimit jumlah, harga 20 money per 1 limit.',
+            'Transfer limit: .sendlimit @tag jumlah.',
+            'Jeda perintah bot: ' + Math.max(1, Math.ceil((Number(config.rate_limit) || 3000) / 1000)) + ' detik.',
+            'Jangan mengarang biaya, batas, jadwal reset, atau solusi yang tidak tercantum.',
+            'Tanyakan nama perintah dan teks error jika informasi belum cukup.',
+            'Jawab singkat, santai, dan langsung memberi langkah yang bisa dicoba.',
+            wantsHuman ? 'Anggota juga meminta bantuan manusia. Beri tahu bahwa laporan diteruskan ke owner dan admin grup.' : '',
+          ].filter(Boolean).join('\n');
+          try {
+            const { text } = await askAI(senderLid || sender, supportText, supportContext);
+            await sock.sendMessage(remoteJid, { text }, { quoted: message });
+
+            if (wantsHuman) {
+              const report = [
+                '🆘 *RESBOT SUPPORT REQUEST*',
+                'Pelapor: ' + (pushName || 'Anggota'),
+                'ID: ' + (sender || senderLid),
+                'Grup: ' + (isGroup ? remoteJid : 'Chat pribadi'),
+                'Kendala: ' + supportText.slice(0, 1200),
+                'Sisa limit: ' + remainingLimit,
+              ].join('\n');
+              const owners = [...new Set((Array.isArray(config.owner_number) ? config.owner_number : []).filter(Boolean))];
+              for (const ownerJid of owners) {
+                try { await sock.sendMessage(ownerJid, { text: report }); }
+                catch (notifyError) { console.error('[HELP SUPPORT OWNER]', notifyError.message); }
+              }
+
+              if (isGroup) {
+                const adminJids = [...new Set(participants
+                  .filter((p) => p.admin)
+                  .map((p) => p.id || p.phoneNumber)
+                  .filter(Boolean))];
+                if (adminJids.length) {
+                  const mentions = adminJids.map((jid) => '@' + String(jid).split('@')[0].split(':')[0]);
+                  await sock.sendMessage(remoteJid, {
+                    text: '📣 Admin grup, ada anggota yang meminta bantuan.\n' + report + '\n' + mentions.join(' '),
+                    mentions: adminJids,
+                  }, { quoted: message });
+                }
+              }
+            }
+          } catch (error) {
+            console.error('[HELP SUPPORT AI]', error.message);
+            await sock.sendMessage(remoteJid, {
+              text: 'Aku belum bisa memproses bantuan otomatis sekarang. Coba ketik *.bantuan* atau minta diteruskan ke admin/owner ya.',
+            }, { quoted: message });
+          }
+          return false;
+        }
+      }
+    }
+
     // Mention bot di grup = tanya AI tanpa perlu command .ai
     if (isGroup && !prefix && Array.isArray(mentionedJid) && mentionedJid.length > 0) {
       const jidDigits = (jid) => String(jid || '').split('@')[0].split(':')[0].replace(/\D/g, '');
