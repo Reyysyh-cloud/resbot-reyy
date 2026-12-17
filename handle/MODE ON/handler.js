@@ -630,7 +630,7 @@ async function handleModeOn(sock, messageInfo) {
     // Auto Help & Support: deteksi keluhan fitur/limit tanpa command.
     if (!prefix && typeof fullText === 'string' && fullText.trim()) {
       const supportText = fullText.trim();
-      const supportIntent = /\b(limit|kuota|habis|kehabisan|error|gagal|rusak|tidak bisa|nggak bisa|gak bisa|gabisa|bingung|cara pakai|cara menggunakan|bantuan|tolong|fitur|vitur|kenapa|masalah|kendala|tidak jalan|ga jalan|gak jalan|ngadat|tidak berfungsi)\b/i.test(supportText);
+      const supportIntent = /\b(limit|kuota|kehabisan|error|gagal|rusak|tidak bisa|nggak bisa|gak bisa|gabisa|bingung|cara pakai|cara menggunakan|bantuan|masalah|kendala|tidak jalan|ga jalan|gak jalan|ngadat|tidak berfungsi)\b/i.test(supportText);
       if (supportIntent && !isBot) {
         const supportKey = `help-support:${remoteJid}:${senderLid || sender}`;
         const lastSupport = rateLimit_blacklist.get(supportKey);
