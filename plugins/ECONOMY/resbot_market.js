@@ -1,0 +1,286 @@
+import {
+  getAllMarketItems, getMarketItemsByCategory, buyItem, sellItem,
+  getInventory, getUserProfile, addAnimal, getAnimals, feedAnimal,
+  collectAnimalProduct, addFarm, getFarms, waterFarm, fertilizeFarm,
+  harvestFarm, startCrafting, getCraftingQueue, collectCrafting,
+  getUserQuests, claimQuestReward, updateQuestProgress, MARKET_ITEMS
+} from '../../lib/resbot_econ.js';
+import { findUser, updateUser } from '../../lib/users.js';
+
+export default {
+  command: ['market', 'shop', 'buy', 'sell', 'price', 'diamond', 'topdiamond', 'inventory', 'inv', 'use', 'item', 'farm', 'ternak', 'belihewan', 'kandang', 'kasihmakan', 'rawat', 'panenhewan', 'jualhewan', 'ladang', 'tanam', 'siram', 'pupuk', 'panen', 'lahanku', 'belilahan', 'craft', 'resep', 'produksi', 'quest', 'dailyquest', 'event'],
+  help: ['market', 'buy', 'sell', 'inventory', 'diamond', 'farm', 'ladang', 'craft', 'quest'],
+  tags: ['economy'],
+  run: async (m, { conn, command, args, text, usedPrefix }) => {
+    const sender = m.sender;
+    const userProfile = getUserProfile(sender);
+    if (!userProfile) {
+      return m.reply('❌ Profil pengguna tidak ditemukan. Ketik sesuatu untuk mendaftar.');
+    }
+
+    const cmd = command.toLowerCase();
+
+    if (cmd === 'diamond' || cmd === 'topdiamond') {
+      return m.reply(`💎 **SALDO DIAMOND ANDA**\n\n👤 Nama: ${userProfile.username}\n💎 Diamond: ${userProfile.diamond}\n💰 Money: ${userProfile.money.toLocaleString()}`);
+    }
+
+    if (cmd === 'market' || cmd === 'shop' || cmd === 'price') {
+      const category = args[0]?.toLowerCase();
+      let items = getAllMarketItems();
+      if (category && ['currency', 'items', 'animals'].includes(category)) {
+        items = MARKET_ITEMS[category] ? Object.entries(MARKET_ITEMS[category]).map(([k, i]) => ({ ...i, key: k })) : items;
+      }
+
+      let teks = `🏪 **RESBOT MARKET & TOKO**\n\n💰 Money: ${userProfile.money.toLocaleString()}\n💎 Diamond: ${userProfile.diamond}\n\n`;
+      teks += `Daftar Barang / Hewan:\n`;
+      items.slice(0, 20).forEach((item, index) => {
+        const priceStr = item.price_diamond ? `${item.price_diamond} 💎` : `${(item.price_money || 0).toLocaleString()} 💰`;
+        teks += `${index + 1}. ${item.emoji} *${item.name}*\n   Harga: ${priceStr}\n   Ketik: \`${usedPrefix}buy ${item.key}\`\n\n`;
+      });
+      teks += `Gunakan \`${usedPrefix}buy <nama_item> [jumlah]\` untuk membeli.`;
+      return m.reply(teks);
+    }
+
+    if (cmd === 'buy') {
+      const itemKey = args[0];
+      const amount = parseInt(args[1]) || 1;
+      const useDiamond = args.includes('diamond') || args.includes('💎');
+
+      if (!itemKey) return m.reply(`❌ Format salah!\nContoh: \`${usedPrefix}buy seed_carrot 5\`\nAtau gunakan \`${usedPrefix}market\` untuk melihat daftar item.`);
+
+      const result = buyItem(sender, itemKey, amount, useDiamond);
+      if (!result.ok) {
+        if (result.reason === 'item_not_found') return m.reply('❌ Item atau barang tersebut tidak ditemukan di market.');
+        if (result.reason === 'insufficient_balance') return m.reply(`❌ Saldo tidak mencukupi! Anda butuh ${result.needed.toLocaleString()}, saldo Anda ${result.balance.toLocaleString()}.`);
+        if (result.reason === 'inventory_full') return m.reply(`❌ Inventory penuh! Kapasitas (${result.used}/${result.capacity}). Tingkatkan kandang atau tas Anda.`);
+        return m.reply(`❌ Pembelian gagal: ${result.reason}`);
+      }
+
+      updateQuestProgress(sender, 'money', result.totalPrice);
+      return m.reply(`✅ Berhasil membeli ${amount}x *${result.item}* seharga ${result.totalPrice.toLocaleString()} ${result.currency === 'diamond' ? '💎' : '💰'}!\nBarang telah dimasukkan ke inventory.`);
+    }
+
+    if (cmd === 'inventory' || cmd === 'inv') {
+      const inv = userProfile.inventory;
+      let teks = `🎒 **INVENTORY SAYA**\n\n👤 Nama: ${userProfile.username}\n📦 Kapasitas: ${userProfile.inventoryUsed}/${userProfile.inventoryCapacity}\n💰 Money: ${userProfile.money.toLocaleString()} | 💎 Diamond: ${userProfile.diamond}\n\nDaftar Item:\n`;
+
+      if (inv.length === 0) {
+        teks += `_Inventory kosong. Belanja dulu di .market_\n`;
+      } else {
+        inv.forEach((item, index) => {
+          teks += `${index + 1}. ${item.emoji} *${item.name}* (x${item.amount})\n`;
+        });
+      }
+      teks += `\nGunakan \`${usedPrefix}sell <item> [jumlah]\` untuk menjual item.`;
+      return m.reply(teks);
+    }
+
+    if (cmd === 'sell') {
+      const itemKey = args[0];
+      const amount = parseInt(args[1]) || 1;
+
+      if (!itemKey) return m.reply(`❌ Format salah!\nContoh: \`${usedPrefix}sell carrot 5\``);
+
+      const result = sellItem(sender, itemKey, amount);
+      if (!result.ok) {
+        if (result.reason === 'item_not_found') return m.reply('❌ Item tidak ditemukan.');
+        if (result.reason === 'not_enough_items') return m.reply('❌ Jumlah item di inventory tidak mencukupi.');
+        if (result.reason === 'cannot_sell') return m.reply('❌ Item ini tidak dapat dijual.');
+        return m.reply(`❌ Penjualan gagal: ${result.reason}`);
+      }
+
+      updateQuestProgress(sender, 'sell_harvest', amount);
+      return m.reply(`✅ Berhasil menjual ${amount}x *${result.item}* seharga ${result.totalPrice.toLocaleString()} 💰!\nSaldo Money baru: ${result.newMoney.toLocaleString()}`);
+    }
+
+    if (cmd === 'farm' || cmd === 'ternak' || cmd === 'kandang') {
+      const animals = userProfile.animals;
+      let teks = `🐄 **PETERNAKAN SAYA**\n\n👤 Pemilik: ${userProfile.username}\n🏠 Kapasitas Kandang: ${animals.length}/${userProfile.coopCapacity}\n\nDaftar Hewan:\n`;
+
+      if (animals.length === 0) {
+        teks += `_Belum ada hewan di kandang. Beli hewan di .market_\n`;
+      } else {
+        animals.forEach((animal, index) => {
+          const statusProd = animal.productionReady ? '✨ Siap panen hasil!' : '⏳ Sedang tumbuh';
+          teks += `${index + 1}. ${animal.emoji} *${animal.name}*\n   Kesehatan: ${animal.health}% | Lapar: ${animal.hunger}%\n   Status: ${statusProd}\n   ID: \`${animal.id}\`\n\n`;
+        });
+      }
+      teks += `Command terkait:\n- \`${usedPrefix}belihewan <key>\`\n- \`${usedPrefix}kasihmakan <id_hewan> <feed_key>\`\n- \`${usedPrefix}panenhewan <id_hewan>\``;
+      return m.reply(teks);
+    }
+
+    if (cmd === 'belihewan') {
+      const animalKey = args[0];
+      if (!animalKey) return m.reply(`❌ Masukkan jenis hewan yang ingin dibeli!\nContoh: \`${usedPrefix}belihewan chicken\``);
+
+      const animalType = MARKET_ITEMS.animals[animalKey];
+      if (!animalType) return m.reply('❌ Jenis hewan tidak ditemukan di market.');
+
+      if (userProfile.money < animalType.price_money) {
+        return m.reply(`❌ Money tidak cukup! Harga ${animalType.name}: ${animalType.price_money.toLocaleString()} Money.`);
+      }
+
+      const res = addAnimal(sender, animalKey);
+      if (!res.ok) {
+        if (res.reason === 'coop_full') return m.reply(`❌ Kandang penuh! Kapasitas maksimal ${res.capacity} hewan. Beli kandang lebih besar di .market.`);
+        return m.reply(`❌ Gagal membeli hewan: ${res.reason}`);
+      }
+
+      const db = findUser(sender);
+      if (db) {
+        updateUser(db[0], { money: userProfile.money - animalType.price_money });
+      }
+
+      return m.reply(`✅ Berhasil membeli *${animalType.name}* ${animalType.emoji} seharga ${animalType.price_money.toLocaleString()} Money! Hewan telah dimasukkan ke kandang.`);
+    }
+
+    if (cmd === 'kasihmakan') {
+      const animalId = args[0];
+      const feedKey = args[1] || 'animal_feed_chicken';
+
+      if (!animalId) return m.reply(`❌ Masukkan ID hewan!\nContoh: \`${usedPrefix}kasihmakan <id_hewan> animal_feed_chicken\``);
+
+      const res = feedAnimal(sender, animalId, feedKey);
+      if (!res.ok) {
+        if (res.reason === 'animal_not_found') return m.reply('❌ Hewan dengan ID tersebut tidak ditemukan.');
+        if (res.reason === 'no_feed') return m.reply('❌ Pakan hewan di inventory habis! Beli pakan di .market.');
+        return m.reply(`❌ Gagal memberi makan: ${res.reason}`);
+      }
+
+      updateQuestProgress(sender, 'feed', 1);
+      return m.reply(`✅ Berhasil memberi makan *${res.animal.name}*! Kesehatan dan kebahagiaan hewan meningkat.`);
+    }
+
+    if (cmd === 'panenhewan') {
+      const animalId = args[0];
+      if (!animalId) return m.reply(`❌ Masukkan ID hewan yang ingin dipanen hasilnya!\nContoh: \`${usedPrefix}panenhewan <id_hewan>\``);
+
+      const res = collectAnimalProduct(sender, animalId);
+      if (!res.ok) {
+        if (res.reason === 'animal_not_found') return m.reply('❌ Hewan tidak ditemukan.');
+        if (res.reason === 'not_ready') return m.reply('⏳ Hasil ternak belum siap dipanen. Tunggu beberapa saat lagi.');
+        return m.reply(`❌ Gagal memanen: ${res.reason}`);
+      }
+
+      updateQuestProgress(sender, 'collect', res.amount, { item: res.product });
+      return m.reply(`✅ Berhasil mengumpulkan ${res.amount}x *${res.product}* dari *${res.animal.name}*!`);
+    }
+
+    if (cmd === 'ladang' || cmd === 'lahanku') {
+      const farms = userProfile.farms;
+      let teks = `🌱 **LADANG SAYA**\n\n👤 Pemilik: ${userProfile.username}\n🌾 Lahan Terpakai: ${farms.length}/${userProfile.farmSlots}\n\nDaftar Tanaman:\n`;
+
+      if (farms.length === 0) {
+        teks += `_Belum ada tanaman di ladang. Beli bibit di .market dan tanam dengan .tanam_\n`;
+      } else {
+        farms.forEach((farm, index) => {
+          const statusStr = farm.status === 'ready' ? '✨ Siap panen!' : `⏳ Progres: ${farm.progress}% (Air: ${farm.waterGiven}/${farm.waterNeeded}, Pupuk: ${farm.fertilizerGiven}/${farm.fertilizerNeeded})`;
+          teks += `${index + 1}. ${farm.emoji} *${farm.name}*\n   Status: ${statusStr}\n   ID: \`${farm.id}\`\n\n`;
+        });
+      }
+      teks += `Command terkait:\n- \`${usedPrefix}tanam <seed_key>\`\n- \`${usedPrefix}siram <id_lahan>\`\n- \`${usedPrefix}pupuk <id_lahan>\`\n- \`${usedPrefix}panen <id_lahan>\``;
+      return m.reply(teks);
+    }
+
+    if (cmd === 'tanam') {
+      const seedKey = args[0];
+      if (!seedKey) return m.reply(`❌ Masukkan key bibit yang ingin ditanam!\nContoh: \`${usedPrefix}tanam seed_carrot\``);
+
+      const res = addFarm(sender, seedKey);
+      if (!res.ok) {
+        if (res.reason === 'no_seed') return m.reply('❌ Bibit tersebut tidak ada di inventory Anda. Beli di .market.');
+        if (res.reason === 'no_farm_slot') return m.reply(`❌ Lahan penuh! Kapasitas maksimal ${res.slots} lahan. Beli cangkul (\`tool_hoe\`) untuk menambah lahan.`);
+        return m.reply(`❌ Gagal menanam: ${res.reason}`);
+      }
+
+      updateQuestProgress(sender, 'plant', 1);
+      return m.reply(`✅ Berhasil menanam *${res.farm.name}* ${res.farm.emoji}! Rawat tanaman dengan air dan pupuk agar tumbuh subur.`);
+    }
+
+    if (cmd === 'siram') {
+      const farmId = args[0];
+      if (!farmId) return m.reply(`❌ Masukkan ID lahan!\nContoh: \`${usedPrefix}siram <id_lahan>\``);
+
+      const res = waterFarm(sender, farmId);
+      if (!res.ok) {
+        if (res.reason === 'farm_not_found') return m.reply('❌ Lahan tidak ditemukan.');
+        if (res.reason === 'not_ready') return m.reply('❌ Tanaman sudah dipanen atau tidak sedang tumbuh.');
+        if (res.reason === 'water_sufficient') return m.reply('💧 Tanaman sudah cukup air.');
+        if (res.reason === 'no_water_tool') return m.reply('❌ Alat penyiram tidak ditemukan di inventory.');
+        return m.reply(`❌ Gagal menyiram: ${res.reason}`);
+      }
+
+      return m.reply(`💧 Berhasil menyiram tanaman! Kualitas tanaman meningkat.`);
+    }
+
+    if (cmd === 'pupuk') {
+      const farmId = args[0];
+      if (!farmId) return m.reply(`❌ Masukkan ID lahan!\nContoh: \`${usedPrefix}pupuk <id_lahan>\``);
+
+      const res = fertilizeFarm(sender, farmId);
+      if (!res.ok) {
+        if (res.reason === 'farm_not_found') return m.reply('❌ Lahan tidak ditemukan.');
+        if (res.reason === 'not_ready') return m.reply('❌ Tanaman sudah dipanen atau tidak sedang tumbuh.');
+        if (res.reason === 'fertilizer_sufficient') return m.reply('💩 Pupuk sudah cukup.');
+        if (res.reason === 'no_fertilizer') return m.reply('❌ Pupuk habis di inventory! Beli di .market.');
+        return m.reply(`❌ Gagal memupuk: ${res.reason}`);
+      }
+
+      return m.reply(`💩 Berhasil memberi pupuk! Pertumbuhan tanaman dipercepat.`);
+    }
+
+    if (cmd === 'panen') {
+      const farmId = args[0];
+      if (!farmId) return m.reply(`❌ Masukkan ID lahan yang ingin dipanen!\nContoh: \`${usedPrefix}panen <id_lahan>\``);
+
+      const res = harvestFarm(sender, farmId);
+      if (!res.ok) {
+        if (res.reason === 'farm_not_found') return m.reply('❌ Lahan tidak ditemukan.');
+        if (res.reason === 'not_ready') return m.reply('⏳ Tanaman belum siap dipanen. Tunggu hingga progres 100%.');
+        return m.reply(`❌ Gagal memanen: ${res.reason}`);
+      }
+
+      updateQuestProgress(sender, 'harvest', res.amount, { item: res.product });
+      return m.reply(`🌾 Berhasil memanen ${res.amount}x *${res.product}* (Kualitas: ${res.quality})! Hasil panen masuk ke inventory.`);
+    }
+
+    if (cmd === 'craft' || cmd === 'resep' || cmd === 'produksi') {
+      const recipeKey = args[0];
+      if (!recipeKey) {
+        let teks = `🔨 **SISTEM CRAFTING RESBOT**\n\nDaftar Resep:\n`;
+        Object.entries(CRAFTING_RECIPES).forEach(([k, r], i) => {
+          teks += `${i + 1}. ${r.emoji} *${r.name}* (\`${k}\`)\n   Bahan: ${Object.entries(r.ingredients).map(([ing, amt]) => `${amt} ${ing}`).join(', ')}\n\n`;
+        });
+        teks += `Gunakan \`${usedPrefix}craft <recipe_key>\` untuk mulai membuat produk.`;
+        return m.reply(teks);
+      }
+
+      const res = startCrafting(sender, recipeKey);
+      if (!res.ok) {
+        if (res.reason === 'recipe_not_found') return m.reply('❌ Resep crafting tidak ditemukan.');
+        if (res.reason === 'insufficient_ingredients') return m.reply(`❌ Bahan tidak cukup! Butuh ${res.needed}x *${res.ingredient}*, Anda punya ${res.have}.`);
+        return m.reply(`❌ Gagal memulai crafting: ${res.reason}`);
+      }
+
+      updateQuestProgress(sender, 'craft', 1);
+      return m.reply(`✅ Berhasil memulai produksi *${res.craft.name}* ${res.craft.emoji}! Tunggu proses selesai.`);
+    }
+
+    if (cmd === 'quest' || cmd === 'dailyquest' || cmd === 'event') {
+      const quests = userProfile.quests;
+      let teks = `📜 **QUEST & MISI RESBOT**\n\n**Misi Harian:**\n`;
+      quests.daily.forEach((q, i) => {
+        const statusStr = q.claimed ? '✅ Selesai & Diklaim' : q.progress >= q.target.count ? `✨ Siap Klaim (\`${usedPrefix}claimquest daily ${q.id}\`)` : `⏳ Progres: ${q.progress}/${q.target.count}`;
+        teks += `${i + 1}. *${q.name}*: ${q.description}\n   Status: ${statusStr}\n`;
+      });
+
+      teks += `\n**Misi Mingguan:**\n`;
+      quests.weekly.forEach((q, i) => {
+        const statusStr = q.claimed ? '✅ Selesai & Diklaim' : q.progress >= q.target.count ? `✨ Siap Klaim (\`${usedPrefix}claimquest weekly ${q.id}\`)` : `⏳ Progres: ${q.progress}/${q.target.count}`;
+        teks += `${i + 1}. *${q.name}*: ${q.description}\n   Status: ${statusStr}\n`;
+      });
+
+      return m.reply(teks);
+    }
+  }
+};
