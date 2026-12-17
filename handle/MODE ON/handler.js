@@ -10,6 +10,7 @@ import { devlog, isDevLogEnabled } from '../../lib/devlog.js';
 import { updateUser, findUser } from '../../lib/users.js';
 import { cariUltah, tandaiUcapan, pindahkanDataLama } from '../../lib/ultahGrup.js';
 import autoAi from '../../lib/autoai.js';
+import { askAI } from '../../lib/aiChat.js';
 import autoSimi from '../../lib/autosimi.js';
 import autoRusuh from '../../lib/autorusuh.js';
 import { getGroupMetadata, findParticipantLatest } from '../../lib/cache.js';
@@ -33,6 +34,7 @@ const notifiedUsers = createBoundedSet({ max: 5000, ttl: 6 * 60 * 60 * 1000 });
 const rateLimit_blacklist = createBoundedMap({ max: 5000, ttl: 60 * 60 * 1000 });
 const notifiedBlacklistUsers = createBoundedSet({ max: 5000, ttl: 6 * 60 * 60 * 1000 });
 const notifiedBirthdayUsers = createBoundedSet({ max: 5000, ttl: 24 * 60 * 60 * 1000 });
+const aiMentionBusy = new Set();
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -621,6 +623,139 @@ async function handleModeOn(sock, messageInfo) {
           await sendText(warningMessage, true);
         }
         await deleteMessage();
+        return false;
+      }
+    }
+
+    // Auto Help & Support: deteksi keluhan fitur/limit tanpa command.
+    if (!prefix && typeof fullText === 'string' && fullText.trim()) {
+      const supportText = fullText.trim();
+      const supportIntent = /\b(limit|kuota|kehabisan|error|gagal|rusak|tidak bisa|nggak bisa|gak bisa|gabisa|bingung|cara pakai|cara menggunakan|bantuan|masalah|kendala|tidak jalan|ga jalan|gak jalan|ngadat|tidak berfungsi)\b/i.test(supportText);
+      if (supportIntent && !isBot) {
+        const supportKey = `help-support:${remoteJid}:${senderLid || sender}`;
+        const lastSupport = rateLimit_blacklist.get(supportKey);
+        if (!lastSupport || now - lastSupport > 15000) {
+          rateLimit_blacklist.set(supportKey, now);
+          const account = findUser(senderLid || sender, 'help support');
+          const accountData = account?.[1] || {};
+          const remainingLimit = Number(accountData.limit) || 0;
+          const wantsHuman = /\b(admin|owner|manusia|orang|operator|lapor|eskalasi|hubungi|cs)\b/i.test(supportText);
+          const supportContext = [
+            'Kamu sedang menjalankan RESBOT Help & Support.',
+            'Bantu anggota memakai fitur bot dan mengatasi kendala berdasarkan fakta berikut.',
+            'Panduan: .menu atau .allmenu untuk daftar fitur, .me untuk detail akun.',
+            'Limit tersimpan di database dan tidak memiliki jadwal reset otomatis yang diketahui.',
+            'Sisa limit anggota saat ini: ' + remainingLimit + '.',
+            'Pembelian limit: .buylimit jumlah, harga 20 money per 1 limit.',
+            'Transfer limit: .sendlimit @tag jumlah.',
+            'Jeda perintah bot: ' + Math.max(1, Math.ceil((Number(config.rate_limit) || 3000) / 1000)) + ' detik.',
+            'Jangan mengarang biaya, batas, jadwal reset, atau solusi yang tidak tercantum.',
+            'Tanyakan nama perintah dan teks error jika informasi belum cukup.',
+            'Jawab singkat, santai, dan langsung memberi langkah yang bisa dicoba.',
+            wantsHuman ? 'Anggota juga meminta bantuan manusia. Beri tahu bahwa laporan diteruskan ke owner dan admin grup.' : '',
+          ].filter(Boolean).join('\n');
+          try {
+            const { text } = await askAI(senderLid || sender, supportText, supportContext);
+            await sock.sendMessage(remoteJid, { text }, { quoted: message });
+
+            if (wantsHuman) {
+              const report = [
+                '🆘 *RESBOT SUPPORT REQUEST*',
+                'Pelapor: ' + (pushName || 'Anggota'),
+                'ID: ' + (sender || senderLid),
+                'Grup: ' + (isGroup ? remoteJid : 'Chat pribadi'),
+                'Kendala: ' + supportText.slice(0, 1200),
+                'Sisa limit: ' + remainingLimit,
+              ].join('\n');
+              const owners = [...new Set((Array.isArray(config.owner_number) ? config.owner_number : []).filter(Boolean))];
+              for (const ownerJid of owners) {
+                try { await sock.sendMessage(ownerJid, { text: report }); }
+                catch (notifyError) { console.error('[HELP SUPPORT OWNER]', notifyError.message); }
+              }
+
+              if (isGroup) {
+                const adminJids = [...new Set(participants
+                  .filter((p) => p.admin)
+                  .map((p) => p.id || p.phoneNumber)
+                  .filter(Boolean))];
+                if (adminJids.length) {
+                  const mentions = adminJids.map((jid) => '@' + String(jid).split('@')[0].split(':')[0]);
+                  await sock.sendMessage(remoteJid, {
+                    text: '📣 Admin grup, ada anggota yang meminta bantuan.\n' + report + '\n' + mentions.join(' '),
+                    mentions: adminJids,
+                  }, { quoted: message });
+                }
+              }
+            }
+          } catch (error) {
+            console.error('[HELP SUPPORT AI]', error.message);
+            await sock.sendMessage(remoteJid, {
+              text: 'Aku belum bisa memproses bantuan otomatis sekarang. Coba ketik *.bantuan* atau minta diteruskan ke admin/owner ya.',
+            }, { quoted: message });
+          }
+          return false;
+        }
+      }
+    }
+
+    // Mention bot di grup = tanya AI tanpa perlu command .ai
+    if (isGroup && !prefix && Array.isArray(mentionedJid) && mentionedJid.length > 0) {
+      const jidDigits = (jid) => String(jid || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+      const botJids = [
+        botNumber ? `${String(botNumber).replace(/\D/g, '')}@s.whatsapp.net` : '',
+        sock?.user?.id || '',
+        sock?.user?.lid || '',
+      ].filter(Boolean);
+      const botDigits = new Set([jidDigits(botNumber), ...botJids.map(jidDigits)].filter(Boolean));
+      const botJidSet = new Set(botJids.map((jid) => String(jid).replace(/:\d+(?=@)/, '')));
+      const ditagBot = mentionedJid.some((jid) => {
+        const normalized = String(jid || '').replace(/:\d+(?=@)/, '');
+        return botJidSet.has(normalized) || botDigits.has(jidDigits(jid));
+      });
+
+      if (ditagBot) {
+        const mentionKey = `${remoteJid}:${senderLid || sender}`;
+        if (aiMentionBusy.has(mentionKey)) return false;
+        aiMentionBusy.add(mentionKey);
+
+        try {
+          const teksMention = String(fullText || '')
+            .replace(/@\d+/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+          const pertanyaan = teksMention || 'Seseorang menandai kamu di grup tanpa menulis pesan. Balas dengan sapaan singkat dan santai.';
+          const konteksMention = typeof isQuoted?.text === 'string' ? isQuoted.text.trim().slice(0, 1500) : '';
+          const { text } = await askAI(senderLid || sender, pertanyaan, konteksMention);
+          await sock.sendMessage(remoteJid, { text }, { quoted: message });
+          return false;
+        } catch (error) {
+          console.error('[AI MENTION]', error.message);
+          await sock.sendMessage(remoteJid, { text: 'Aduh, AI lagi error. Coba tag aku lagi sebentar ya 😅' }, { quoted: message });
+          return false;
+        } finally {
+          aiMentionBusy.delete(mentionKey);
+        }
+      }
+    }
+
+    // Reply pesan di grup = AI otomatis menjawab, tanpa .ai atau mention
+    if (isGroup && !prefix && isQuoted && String(fullText || '').trim()) {
+      const quotedText = String(isQuoted.text || isQuoted.content || '').trim();
+      if (quotedText) {
+        const replyKey = `ai-reply:${remoteJid}:${senderLid || sender}`;
+        if (aiMentionBusy.has(replyKey)) return false;
+        aiMentionBusy.add(replyKey);
+
+        try {
+          const konteksReply = `Pesan yang di-reply dari ${isQuoted.pushName || isQuoted.sender || 'anggota grup'}: ${quotedText.slice(0, 1500)}`;
+          const { text } = await askAI(senderLid || sender, String(fullText).trim(), konteksReply);
+          await sock.sendMessage(remoteJid, { text }, { quoted: message });
+        } catch (error) {
+          console.error('[AI REPLY]', error.message);
+          await sock.sendMessage(remoteJid, { text: 'Aduh, AI lagi error. Coba reply lagi sebentar ya 😅' }, { quoted: message });
+        } finally {
+          aiMentionBusy.delete(replyKey);
+        }
         return false;
       }
     }
