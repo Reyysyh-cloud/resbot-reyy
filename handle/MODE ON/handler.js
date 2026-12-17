@@ -667,6 +667,28 @@ async function handleModeOn(sock, messageInfo) {
       }
     }
 
+    // Reply pesan di grup = AI otomatis menjawab, tanpa .ai atau mention
+    if (isGroup && !prefix && isQuoted && String(fullText || '').trim()) {
+      const quotedText = String(isQuoted.text || isQuoted.content || '').trim();
+      if (quotedText) {
+        const replyKey = `ai-reply:${remoteJid}:${senderLid || sender}`;
+        if (aiMentionBusy.has(replyKey)) return false;
+        aiMentionBusy.add(replyKey);
+
+        try {
+          const konteksReply = `Pesan yang di-reply dari ${isQuoted.pushName || isQuoted.sender || 'anggota grup'}: ${quotedText.slice(0, 1500)}`;
+          const { text } = await askAI(senderLid || sender, String(fullText).trim(), konteksReply);
+          await sock.sendMessage(remoteJid, { text }, { quoted: message });
+        } catch (error) {
+          console.error('[AI REPLY]', error.message);
+          await sock.sendMessage(remoteJid, { text: 'Aduh, AI lagi error. Coba reply lagi sebentar ya 😅' }, { quoted: message });
+        } finally {
+          aiMentionBusy.delete(replyKey);
+        }
+        return false;
+      }
+    }
+
     if (fitur?.autoai && command !== 'on' && command !== 'off' && !prefix) {
       const containsAI = fullText.toLowerCase().trim().includes('ai');
       const isQuotedMessageFromBot = (() => {
