@@ -240,40 +240,16 @@ Daftar Item:
     }
 
     if (cmd === 'tanam') {
-      // Handle format: .tanam bibit padi 10 or .tanam bibit wortel 5
-      // Or direct: .tanam seed_rice 3
-      let rawKey = args[0];
-      let amount = parseInt(args[1]) || 1;
-
-      // Resolve Indonesian name to internal key
-      const resolvedKey = indonesianToKey(rawKey) || rawKey;
-
-      // If first arg is "bibit", extract the actual seed name from subsequent args
-      if (!resolvedKey && rawKey && rawKey.toLowerCase() === 'bibit') {
-        // Combine args[1] and args[2] as the bibit name, e.g. "bibit padi 5"
-        const nameParts = (args[1] || '').trim().split(/\s+/);
-        if (nameParts.length >= 1) {
-          // Last part could be amount, so check if last part is a number
-          const lastIsNum = !isNaN(parseInt(nameParts[nameParts.length - 1]));
-          if (lastIsNum && nameParts.length >= 2) {
-            amount = parseInt(nameParts.pop());
-            rawKey = nameParts.join(' ');
-          } else {
-            rawKey = nameParts.join(' ');
-          }
-          const key = indonesianToKey(rawKey) || rawKey;
-          if (key) {
-            resolvedKey = key;
-          }
-        }
-      }
-
-      // Fallback: try to resolve rawKey as Indonesian if it wasn't resolved
-      if (!resolvedKey && rawKey) {
-        resolvedKey = indonesianToKey(rawKey) || rawKey;
-      }
-
-      if (!resolvedKey) return m.reply(`❌ Masukkan key bibit yang ingin ditanam!\nContoh: \`${usedPrefix}tanam bibit padi 5\` atau \`${usedPrefix}tanam seed_rice\``);
+      // Format: .tanam bibit padi 5 | .tanam bibit cabai 3 | .tanam seed_rice 2
+      const parts = [...args];
+      const amount = /^\d+$/.test(parts[parts.length - 1] || '') ? parseInt(parts.pop(), 10) : 1;
+      const nama = parts.join(' ').toLowerCase();
+      const polos = nama.replace(/^(bibit|seed)[\s_]*/, '').replace(/\s+/g, '_');
+      if (!polos || amount < 1) return m.reply(`❌ Masukkan nama bibit yang ingin ditanam!\nContoh: \`${usedPrefix}tanam bibit padi 5\` atau \`${usedPrefix}tanam seed_rice\``);
+      // Nama bibit lengkap dicocokkan dulu; "bibit" saja tidak boleh jatuh ke tebakan sebagian.
+      const resolvedKey = [`seed_${polos}`, indonesianToKey(nama), indonesianToKey(`bibit ${polos.replace(/_/g, ' ')}`), polos]
+        .find((k) => k && MARKET_ITEMS.items[k]?.category === 'seed');
+      if (!resolvedKey) return m.reply(`❌ Bibit *${nama}* tidak ditemukan.\nContoh: \`${usedPrefix}tanam bibit padi 5\``);
 
       const res = addFarm(sender, resolvedKey, amount);
       if (!res.ok) {
@@ -282,8 +258,9 @@ Daftar Item:
         return m.reply(`❌ Gagal menanam: ${res.reason}`);
       }
 
-      updateQuestProgress(sender, 'plant', 1);
-      return m.reply(`✅ Berhasil menanam *${res.farm.name}* ${res.farm.emoji}! Rawat tanaman dengan air dan pupuk agar tumbuh subur.`);
+      updateQuestProgress(sender, 'plant', amount);
+      const bibit = res.farms[res.farmIds[0]];
+      return m.reply(`✅ Berhasil menanam *${bibit.name}* ${bibit.emoji} x${res.farmIds.length}! Rawat tanaman dengan air dan pupuk agar tumbuh subur.`);
     }
 
     if (cmd === 'siram') {

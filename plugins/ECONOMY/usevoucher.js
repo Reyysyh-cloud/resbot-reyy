@@ -20,10 +20,6 @@ const plugin = {
         return m.reply('❌ Jumlah minimal 1 voucher!');
       }
 
-      if (count > 100) {
-        return m.reply('❌ Maksimal 100 voucher per penggunaan!');
-      }
-
       const res = useVoucher(sender, count);
 
       if (!res.ok) {
@@ -56,9 +52,14 @@ const plugin = {
 
       // Show reward details
       teks += `\n📋 **Detail Hadiah:**\n`;
-      res.rewards.forEach((reward, index) => {
-        teks += `${index + 1}. ${reward.emoji} ${reward.name}\n`;
-      });
+      // Gabungkan hadiah yang sama supaya pesan tetap pendek berapa pun jumlah voucher.
+      const rekap = new Map();
+      for (const r of res.rewards) {
+        const e = rekap.get(r.name) || { emoji: r.emoji, n: 0 };
+        e.n++;
+        rekap.set(r.name, e);
+      }
+      for (const [nama, { emoji, n }] of rekap) teks += `${emoji} ${nama} x${n}\n`;
 
       teks += `\n✅ Hadiah telah otomatis masuk ke saldo/inventory Anda!`;
       return m.reply(teks);
