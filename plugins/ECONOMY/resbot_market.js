@@ -7,6 +7,7 @@ import {
   indonesianToKey, getIndonesianItemName
 } from '../../lib/resbot_econ.js';
 import { findUser, updateUser } from '../../lib/users.js';
+import { cariTarget, bacaProfil, daftarInventory } from '../../lib/econ_view.js';
 
 const plugin = {
   command: ['market', 'shop', 'buy', 'sell', 'price', 'diamond', 'topdiamond', 'inventory', 'inv', 'use', 'item', 'farm', 'ternak', 'belihewan', 'kandang', 'kasihmakan', 'rawat', 'panenhewan', 'jualhewan', 'ladang', 'tanam', 'siram', 'pupuk', 'panen', 'lahanku', 'belilahan', 'craft', 'resep', 'produksi', 'quest', 'dailyquest', 'event'],
@@ -82,6 +83,21 @@ const plugin = {
     }
 
     if (cmd === 'inventory' || cmd === 'inv') {
+      // .inv @user / reply / username: lihat inventory member lain (read-only)
+      if (m.mentionedJid?.[0] || m.quotedSender || args[0]) {
+        const target = cariTarget({ mentionedJid: m.mentionedJid, isQuoted: { sender: m.quotedSender } }, args[0]);
+        if (!target) return m.reply('❌ User tidak ditemukan. Gunakan @tag atau reply pesan user.');
+        const p = bacaProfil(target[0]);
+        const list = daftarInventory(p.inventory);
+        let t = `🎒 **INVENTORY ${p.nama.toUpperCase()}**
+
+💰 Money: ${p.money.toLocaleString()} | 💎 Diamond: ${p.diamond}
+
+Daftar Item:
+`;
+        t += list.length ? list.map((i, n) => `${n + 1}. ${i.emoji} *${i.nama}* (x${i.amount})`).join('\n') : '_Inventory kosong._';
+        return m.reply(t);
+      }
       const inv = getInventory(sender);
       let teks = `🎒 **INVENTORY SAYA**\n\n👤 Nama: ${userProfile.username}\n💰 Money: ${userProfile.money.toLocaleString()} | 💎 Diamond: ${userProfile.diamond}\n\nDaftar Item:\n`;
 
@@ -392,10 +408,12 @@ export default {
   OnlyPremium: false,
   OnlyOwner: false,
   async handle(sock, messageInfo) {
-    const { remoteJid, message, senderLid, prefix, command, content } = messageInfo;
+    const { remoteJid, message, senderLid, prefix, command, content, mentionedJid, isQuoted } = messageInfo;
     const text = String(content || '').trim();
     const m = {
       sender: senderLid,
+      mentionedJid,
+      quotedSender: isQuoted?.sender,
       reply: (teks) => sock.sendMessage(remoteJid, { text: teks }, { quoted: message }),
     };
     return plugin.run(m, {

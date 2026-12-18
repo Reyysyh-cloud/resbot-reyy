@@ -108,6 +108,17 @@ const ISI_VITUR_BARU = `*UPDATE RESBOT 1.6*
 2. .achievement / .pencapaian untuk melihat daftar pencapaian.
 3. 6 Achievement: Petani Pemula, Petani Master, Pecinta Hewan, Kaya Raya, Kolektor Berlian, Ahli Kerajinan.
 
+*SEND ITEM, PROFIL, DAN PERINGKAT (SEMUA MEMBER)*
+1. .senditem @user <nama barang> <jumlah> untuk mengirim item ke member lain.
+   Contoh: .senditem @user bibit padi 10 atau .senditem @user voucher 5
+2. .senddiamond @user <jumlah> (alias .senddm) untuk mengirim Diamond ke member lain.
+   Contoh: .senddiamond @user 5
+3. .profil @user atau .profile @user untuk melihat profil member lain (tanpa tag = profil sendiri).
+4. .inv @user untuk melihat Inventory member lain.
+5. .peringkat untuk melihat ringkasan semua peringkat (3 teratas).
+6. .peringkat <kategori> untuk melihat 10 teratas.
+   Kategori: money, diamond, level, xp, kekayaan, ladang, peternakan, achievement.
+
 *OWNER*
 1. .accall untuk mengaktifkan bot di semua grup.
 2. .dellimit untuk mengurangi limit user.
@@ -128,6 +139,9 @@ const ISI_VITUR_BARU = `*UPDATE RESBOT 1.6*
 17. Mendukung stiker, stiker bersuara, gambar, video, GIF, audio/VN, dan dokumen.
 18. Pengelolaan market, item, harga, dan event.
 19. Pengelolaan ekonomi game dan transaksi.
+20. .addmoney @user <jumlah> untuk menambah Money.
+21. .adddiamond @user <jumlah> untuk menambah Diamond.
+22. .additem @user <nama barang> <jumlah> untuk menambah item.
 
 *CATATAN*
 - Inventory sekarang unlimited (tanpa batas kapasitas).
