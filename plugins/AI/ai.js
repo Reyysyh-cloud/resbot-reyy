@@ -1,4 +1,4 @@
-import { askAI } from '../lib/aiChat.js';
+import { askAI } from '../../lib/aiChat.js';
 
 const sedangProses = new Set();
 
@@ -41,7 +41,6 @@ async function process(sock, messageInfo) {
     prefix,
     mentionedJid,
     quotedMessage,
-    isGroup,
     fromMe,
     isBot,
     isTagSw,
@@ -52,7 +51,7 @@ async function process(sock, messageInfo) {
     // Abaikan pesan dari bot sendiri dan pesan teknis.
     if (fromMe || isBot || isTagSw || isTagSwGc) return true;
 
-    // Perintah .ai tetap ditangani plugin ai.js.
+    // Perintah ber-prefix seperti .ai tetap ditangani plugin perintahnya.
     if (prefix) return true;
 
     const teks = String(content || fullText || '').trim();
@@ -60,78 +59,47 @@ async function process(sock, messageInfo) {
 
     const botJids = getBotJids(sock);
 
-    // Cek apakah pengguna menyebut atau menandai bot.
+    // AI aktif jika pengguna menandai bot.
     const ditag = Array.isArray(mentionedJid) &&
       mentionedJid.some((jid) =>
         botJids.some((botJid) => cocokJid(jid, botJid))
       );
 
-    // Cek apakah pengguna membalas pesan milik bot.
+    // AI aktif jika pengguna membalas pesan milik bot.
     const dibalas = quotedMessage?.sender &&
-      botJids.some((botJid) =>
-        cocokJid(quotedMessage.sender, botJid)
-      );
+      botJids.some((botJid) => cocokJid(quotedMessage.sender, botJid));
 
-    // AI hanya aktif jika bot ditag atau pesan bot dibalas.
     if (!ditag && !dibalas) return true;
 
-    // Hapus identitas tag dari pertanyaan.
-    let pertanyaan = teks
-      .replace(/@\d{5,}/g, '')
-      .trim();
-
-    if (!pertanyaan) {
-      pertanyaan = 'Halo, ada yang bisa kamu bantu?';
-    }
+    const pertanyaan = teks.replace(/@\d{5,}/g, '').trim() ||
+      'Halo, ada yang bisa kamu bantu?';
 
     const userId = senderLid || sender || remoteJid;
     const processId = `${remoteJid}:${userId}`;
 
     if (sedangProses.has(processId)) return true;
-
     sedangProses.add(processId);
 
     try {
       await sock.sendMessage(remoteJid, {
-        react: {
-          text: '⏳',
-          key: message.key,
-        },
+        react: { text: '⏳', key: message.key },
       });
 
-      const konteks =
-        typeof quotedMessage?.text === 'string'
-          ? quotedMessage.text.trim().slice(0, 1500)
-          : '';
+      const konteks = typeof quotedMessage?.text === 'string'
+        ? quotedMessage.text.trim().slice(0, 1500)
+        : '';
 
-      const { text } = await askAI(
-        userId,
-        pertanyaan,
-        konteks
-      );
+      const { text } = await askAI(userId, pertanyaan, konteks);
 
-      await sock.sendMessage(
-        remoteJid,
-        { text },
-        { quoted: message }
-      );
-
+      await sock.sendMessage(remoteJid, { text }, { quoted: message });
       await sock.sendMessage(remoteJid, {
-        react: {
-          text: '✅',
-          key: message.key,
-        },
+        react: { text: '✅', key: message.key },
       });
     } catch (error) {
       console.error('[AI AUTO]', error?.message || error);
-
-      await sock.sendMessage(
-        remoteJid,
-        {
-          text: '⚠️ AI sedang mengalami gangguan. Coba lagi sebentar ya.',
-        },
-        { quoted: message }
-      );
+      await sock.sendMessage(remoteJid, {
+        text: '⚠️ AI sedang mengalami gangguan. Coba lagi sebentar ya.',
+      }, { quoted: message });
     } finally {
       sedangProses.delete(processId);
     }
