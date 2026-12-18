@@ -1,125 +1,61 @@
+const ISI_VITUR_BARU = `*VITUR BARU*
+
+*Update 1.5*
+1. .bantuan / .help / .support untuk membuka panduan Help & Support RESBOT.
+2. Bantuan otomatis. RESBOT mendeteksi keluhan atau kendala penggunaan fitur tanpa harus mengetik .bantuan.
+3. Bantuan limit. Panduan untuk mengecek dan mengatasi kendala jatah pemakaian.
+4. Eskalasi bantuan. Kendala yang belum terselesaikan diteruskan ke Owner dan Admin Grup.
+
+*Fitur User (semua member)*
+1. .cek untuk mengecek kualitas video.
+2. .sa untuk membuat stiker bersuara, maksimal 30 detik.
+3. .amfinder untuk mencari preset TikTok, YouTube, dan saluran.
+4. .hdvideo untuk memperjelas video, maksimal 60 detik. Gunakan .hdvideo doc untuk mengirim hasil sebagai dokumen.
+5. .aturan untuk melihat aturan grup.
+6. .order <jumlah_hari> untuk memesan sewa bot, menunggu konfirmasi Owner.
+7. .jatah untuk mengecek sisa jatah pemakaian dalam mode percobaan.
+8. Antiflood. Jika member mengirim lebih dari 5 pesan dalam 3 detik di grup, bot otomatis membisukan member selama 5 menit.
+
+*Fitur Admin Grup*
+1. .antimedia untuk menghapus otomatis stiker dan foto jomok.
+2. .aturan set <teks> untuk mengatur aturan grup.
+3. .warn @user untuk memberi peringatan. Jika mencapai 3 peringatan, member dikeluarkan dari grup.
+4. .listwarn untuk melihat daftar peringatan member.
+5. .delwarn @user untuk menghapus peringatan member, termasuk peringatan antimedia.
+6. .jomok untuk menandai stiker atau foto yang lolos. Balas media tersebut lalu ketik perintah ini.
+7. .bukanjomok untuk membatalkan media yang salah ditandai jomok.
+8. .antikudeta untuk mengaktifkan proteksi admin grup, khusus pembuat grup.
+
+*Game*
+1. .tebakblur untuk menebak gambar buram.
+2. .tebakpuzzle untuk menebak gambar yang diacak.
+3. .tebakemoji untuk menebak arti emoji.
+4. .susunkata untuk menyusun huruf menjadi kata.
+5. .game / .games untuk membuka menu game.
+
+*Owner*
+1. .accall untuk mengaktifkan bot di semua grup.
+2. .dellimit untuk mengurangi limit user.
+3. .listlimit untuk melihat daftar limit semua user.
+4. .limitgrup untuk melihat daftar limit member di grup ini saja.
+5. .limitgrup tag untuk menampilkan daftar limit sambil menandai member.
+6. .addlimit allmember <jumlah> untuk menambah limit semua member grup ini.
+7. .ceklimit untuk mengecek limit satu user.
+8. .updatebot untuk mengirim info update ke user.
+9. .ajakgrup untuk mengirim link grup ke user.
+10. .restore <nama_file> untuk memulihkan database dari backup. Backup otomatis setiap 6 jam dan menyimpan 7 backup terbaru.
+11. .statusapi untuk mengecek latensi dan status API, seperti YouTube dan Remini.
+12. .resetpercobaan untuk mereset kuota percobaan satu user atau semua user.
+13. .addbl / .delbl / .listbl untuk mengelola blacklist grup agar dilewati .jpm dan .jpmtag.
+14. .jatah @user untuk melihat sisa jatah user lain. Bisa juga dengan membalas pesannya.
+15. .upch / .upstiker untuk mengunggah media ke saluran. Mendukung stiker termasuk stiker bersuara, gambar, video, GIF, audio/VN, dan dokumen. Balas media lalu sertakan link atau ID saluran.`;
+
+export const TEKS_VITUR_MENU = ISI_VITUR_BARU;
 
 export const TEKS_VITUR_BARU = `*VITUR BARU*
 
-*Update V5.5.1*
-1. .play & .playvid — pencarian YouTube lebih cepat (~1 detik), API Autoresbot sebagai cadangan.
-2. .yts & .ytsearch — kembali normal.
-3. .sa — lebih cepat dan lancar, audio hingga 30 detik.
-4. Perbaikan audio stiker .sa dan log console .sa / .wm.
-5. .upch (Owner) — upload media langsung ke Saluran WhatsApp.
-6. Chat pribadi khusus Owner & Premium — pengguna lain diperingatkan 3x, lalu diblokir otomatis.
-
-*Fitur User (Semua Member)*
-1. .cek — cek kualitas video.
-2. .sa — stiker bersuara (maks. 30 detik).
-3. .amfinder — cari preset TikTok, YouTube, dan saluran.
-4. .hdvideo — perjelas video (maks. 60 detik, .hdvideo doc untuk dokumen).
-5. .aturan — lihat aturan grup.
-6. .order <jumlah_hari> — pesan sewa bot, menunggu konfirmasi Owner.
-7. .jatah — cek sisa jatah pemakaian.
-8. Antiflood — lebih dari 5 pesan dalam 3 detik, otomatis dibisukan 5 menit.
-
-*Fitur Admin Grup*
-1. .antimedia — hapus otomatis stiker dan foto jomok.
-2. .aturan set <teks> — atur aturan grup.
-3. .warn @user — beri peringatan, 3x dikeluarkan.
-4. .listwarn — daftar peringatan member.
-5. .delwarn @user — hapus peringatan member.
-6. .jomok — tandai stiker atau foto yang lolos.
-7. .bukanjomok — batalkan tanda jomok.
-8. .antikudeta — proteksi admin grup (khusus pembuat grup).
-
-*Game*
-1. .tebakblur — tebak gambar buram.
-2. .tebakpuzzle — tebak gambar acak.
-3. .tebakemoji — tebak arti emoji.
-4. .susunkata — susun huruf menjadi kata.
-5. .game / .games — buka menu game.
-
-*AI & HELP SUPPORT*
-1. AI Smart Reply — balas pesan yang memanggil AI.
-2. AI Reply — balas melalui reply tanpa harus mention.
-3. AI Context — memahami konteks percakapan.
-4. AI Help & Support — bantuan otomatis untuk pengguna.
-5. Bantuan limit, error, dan kendala penggunaan fitur.
-6. Eskalasi masalah ke Owner dan Admin Grup.
-
-*Game Reward & Level*
-1. Reward kemenangan minimal 1.000 Money.
-2. Sistem XP dan Level pengguna.
-3. Combo Bonus — hadiah kemenangan beruntun.
-4. Daily Streak — bonus aktivitas harian.
-5. Random Item — hadiah item secara acak.
-6. Mini Quest — misi dan hadiah tambahan.
-7. Petunjuk dan jokes berdasarkan level.
-
-*Market & Shop*
-1. .market — buka market game.
-2. .shop — lihat katalog barang.
-3. .buy — beli barang.
-4. .sell — jual barang.
-5. Sistem Money dan Diamond.
-6. Berbagai item, potion, dan perlengkapan.
-7. Inventory — simpan dan kelola barang.
-8. Riwayat transaksi market.
-
-*Diamond System*
-1. Diamond — mata uang premium game.
-2. Diamond dari quest dan event.
-3. Item eksklusif Diamond.
-4. Hadiah Diamond dari pencapaian tertentu.
-
-*Peternakan*
-1. .farm / .ternak — buka peternakan.
-2. Membeli ayam, bebek, sapi, kambing, dan hewan lainnya.
-3. Memberi makan dan merawat hewan.
-4. Mengumpulkan telur, susu, wol, dan hasil ternak.
-5. Menjual hewan dan hasil ternak.
-6. Upgrade kapasitas kandang.
-
-*Ladang & Perkebunan*
-1. .ladang — buka lahan pertanian.
-2. .tanam — menanam bibit.
-3. .siram — menyiram tanaman.
-4. .pupuk — memberikan pupuk.
-5. .panen — mengumpulkan hasil panen.
-6. Menjual hasil pertanian.
-7. Upgrade dan membuka lahan baru.
-
-*Crafting & Produksi*
-1. .craft — mengolah bahan menjadi produk.
-2. .resep — melihat resep crafting.
-3. .produksi — melihat proses produksi.
-4. Mengolah hasil panen dan ternak menjadi barang bernilai lebih tinggi.
-
-*Quest & Event*
-1. .quest — melihat misi aktif.
-2. Daily Quest — misi harian.
-3. Weekly Quest — misi mingguan.
-4. Quest pertanian dan peternakan.
-5. Hadiah Money, Diamond, XP, dan Item.
-6. Event khusus dengan hadiah terbatas.
-
-*Owner*
-1. .accall — aktifkan semua grup.
-2. .dellimit — kurangi limit user.
-3. .listlimit — daftar limit semua user.
-4. .limitgrup — daftar limit member grup.
-5. .limitgrup tag — daftar limit dengan tag member.
-6. .addlimit allmember <jumlah> — tambah limit semua member grup.
-7. .ceklimit — cek limit satu user.
-8. .updatebot — kirim info update ke user.
-9. .ajakgrup — kirim link grup ke user.
-10. .restore <nama_file> — pulihkan database dari backup.
-11. .statusapi — cek latensi dan status API.
-12. .resetpercobaan — reset kuota percobaan.
-13. .addbl / .delbl / .listbl — kelola blacklist grup.
-14. .jatah @user — cek sisa jatah user lain.
-15. .upch / .upstiker — upload media ke Saluran WhatsApp.
-16. Pengaturan market, item, harga, dan event.
-17. Pengelolaan ekonomi dan transaksi game.
-
-*RESBOT - MORE FEATURES COMING SOON*`;
+*Update 1.5 by Reyy Syh*
+${ISI_VITUR_BARU.split('*Update 1.5*\n')[1]}`;
 
 async function handle(sock, messageInfo) {
   const { remoteJid, message } = messageInfo;
