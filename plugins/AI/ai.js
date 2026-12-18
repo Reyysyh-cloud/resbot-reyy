@@ -1,76 +1,149 @@
-import { askAI, clearHistory, statusProvider } from '../../lib/aiChat.js';
-import { logCustom } from '../../lib/logger.js';
+import { askAI } from '../lib/aiChat.js';
 
 const sedangProses = new Set();
 
-async function handle(sock, messageInfo) {
-  const { remoteJid, message, prefix, command, content, senderLid, isQuoted } = messageInfo;
-  const kirim = (text) => sock.sendMessage(remoteJid, { text }, { quoted: message });
+function normalisasiJid(jid) {
+  if (!jid) return '';
+  return String(jid).replace(/:\d+(?=@)/, '');
+}
 
-  const teks = String(content || '').trim();
-  const userId = senderLid || remoteJid;
+function cocokJid(a, b) {
+  const jidA = normalisasiJid(a);
+  const jidB = normalisasiJid(b);
 
-  // .resetai  atau  .ai reset  -> hapus ingatan obrolan
-  if (command === 'resetai' || teks.toLowerCase() === 'reset') {
-    clearHistory(userId);
-    return kirim('✅ _Riwayat obrolan AI kamu sudah dihapus._');
-  }
+  if (!jidA || !jidB) return false;
+  if (jidA === jidB) return true;
 
-  // .ai status -> cek provider yang aktif
-  if (teks.toLowerCase() === 'status') {
-    const s = statusProvider();
-    const tanda = (ok) => (ok ? '✅' : '❌');
-    return kirim(
-      `*Status AI*\n\n` +
-        `${tanda(s.groq)} Groq (${s.model.groq})\n` +
-        `${tanda(s.gemini)} Gemini (${s.model.gemini})\n` +
-        `${tanda(s.autoresbot)} Autoresbot\n\n` +
-        `_Urutan dicoba: ${s.aktif.join(' → ') || 'belum ada provider aktif'}_`,
-    );
-  }
+  const nomorA = jidA.split('@')[0].replace(/\D/g, '');
+  const nomorB = jidB.split('@')[0].replace(/\D/g, '');
 
-  if (!teks) {
-    return kirim(
-      `_⚠️ Format Penggunaan:_\n\n` +
-        `_💬 Contoh:_ _*${prefix + command} siapa penemu lampu*_\n` +
-        `_🔁 Lanjutkan obrolan: tanya lagi dengan .ai, bot ingat percakapan sebelumnya_\n` +
-        `_🧹 Hapus ingatan: *${prefix}ai reset*_`,
-    );
-  }
+  return nomorA.length >= 7 && nomorA === nomorB;
+}
 
-  if (sedangProses.has(userId)) {
-    return kirim('_⏳ Pertanyaan sebelumnya masih diproses, tunggu sebentar ya._');
-  }
-  sedangProses.add(userId);
+function getBotJids(sock) {
+  return [
+    sock?.user?.id,
+    sock?.user?.lid,
+    global.phone_number_bot
+      ? `${String(global.phone_number_bot).replace(/\D/g, '')}@s.whatsapp.net`
+      : null,
+  ].filter(Boolean);
+}
+
+async function process(sock, messageInfo) {
+  const {
+    remoteJid,
+    message,
+    senderLid,
+    sender,
+    content,
+    fullText,
+    prefix,
+    mentionedJid,
+    quotedMessage,
+    isGroup,
+    fromMe,
+    isBot,
+    isTagSw,
+    isTagSwGc,
+  } = messageInfo;
 
   try {
-    await sock.sendMessage(remoteJid, { react: { text: '⏰', key: message.key } });
+    // Abaikan pesan dari bot sendiri dan pesan teknis.
+    if (fromMe || isBot || isTagSw || isTagSwGc) return true;
 
-    // Kalau user membalas pesan teks, pesan itu dijadikan konteks
-    const dibalas = typeof isQuoted?.text === 'string' ? isQuoted.text.trim().slice(0, 1500) : '';
+    // Perintah .ai tetap ditangani plugin ai.js.
+    if (prefix) return true;
 
-    const { text } = await askAI(userId, teks, dibalas);
-    await kirim(text);
-    await sock.sendMessage(remoteJid, { react: { text: '✅', key: message.key } });
+    const teks = String(content || fullText || '').trim();
+    if (!teks) return true;
+
+    const botJids = getBotJids(sock);
+
+    // Cek apakah pengguna menyebut atau menandai bot.
+    const ditag = Array.isArray(mentionedJid) &&
+      mentionedJid.some((jid) =>
+        botJids.some((botJid) => cocokJid(jid, botJid))
+      );
+
+    // Cek apakah pengguna membalas pesan milik bot.
+    const dibalas = quotedMessage?.sender &&
+      botJids.some((botJid) =>
+        cocokJid(quotedMessage.sender, botJid)
+      );
+
+    // AI hanya aktif jika bot ditag atau pesan bot dibalas.
+    if (!ditag && !dibalas) return true;
+
+    // Hapus identitas tag dari pertanyaan.
+    let pertanyaan = teks
+      .replace(/@\d{5,}/g, '')
+      .trim();
+
+    if (!pertanyaan) {
+      pertanyaan = 'Halo, ada yang bisa kamu bantu?';
+    }
+
+    const userId = senderLid || sender || remoteJid;
+    const processId = `${remoteJid}:${userId}`;
+
+    if (sedangProses.has(processId)) return true;
+
+    sedangProses.add(processId);
+
+    try {
+      await sock.sendMessage(remoteJid, {
+        react: {
+          text: '⏳',
+          key: message.key,
+        },
+      });
+
+      const konteks =
+        typeof quotedMessage?.text === 'string'
+          ? quotedMessage.text.trim().slice(0, 1500)
+          : '';
+
+      const { text } = await askAI(
+        userId,
+        pertanyaan,
+        konteks
+      );
+
+      await sock.sendMessage(
+        remoteJid,
+        { text },
+        { quoted: message }
+      );
+
+      await sock.sendMessage(remoteJid, {
+        react: {
+          text: '✅',
+          key: message.key,
+        },
+      });
+    } catch (error) {
+      console.error('[AI AUTO]', error?.message || error);
+
+      await sock.sendMessage(
+        remoteJid,
+        {
+          text: '⚠️ AI sedang mengalami gangguan. Coba lagi sebentar ya.',
+        },
+        { quoted: message }
+      );
+    } finally {
+      sedangProses.delete(processId);
+    }
   } catch (error) {
-    logCustom('info', `${teks}\n${error.message}`, `ERROR-COMMAND-${command}.txt`);
-    await kirim(
-      error.message.includes('Belum ada API key')
-        ? '_⚠️ Belum ada API key AI yang terisi. Cek API key kamu (.apikey)._'
-        : '_⚠️ AI sedang error atau limit, coba lagi sebentar lagi. Kalau terus begini, cek API key (.apikey)._',
-    );
-  } finally {
-    sedangProses.delete(userId);
+    console.error('[AI AUTO HANDLER]', error?.message || error);
   }
+
+  return true;
 }
 
 export default {
-  handle,
-  Commands: ['ai', 'resetai'],
-  OnlyPremium: false,
-  OnlyOwner: false,
-  limitDeduction: 1,
-  OnlyAdmin: false,
-  OnlyGroup: false,
-  OnlyPrivate: false,
+  name: 'AI Auto Reply',
+  priority: 100,
+  process,
 };
