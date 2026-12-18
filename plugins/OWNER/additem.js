@@ -6,7 +6,9 @@ async function handle(sock, messageInfo) {
   const { remoteJid, message, content, prefix, command, senderLid, mentionedJid, isQuoted } = messageInfo;
   const balas = (text) => sock.sendMessage(remoteJid, { text }, { quoted: message });
 
-  const arg = parseTargetItemJumlah(content, { mentionedJid, isQuoted });
+  // .addvoucher @user 99 = .additem @user voucher 99
+  const isiPerintah = command === 'addvoucher' ? String(content || '').replace(/(\d+)\s*$/, 'voucher $1') : content;
+  const arg = parseTargetItemJumlah(isiPerintah, { mentionedJid, isQuoted });
   if (!arg || arg.jumlah < 1) {
     return balas(
       `_⚠️ Format: *${prefix + command} @user nama_barang jumlah*_\n\n` +
@@ -29,4 +31,4 @@ async function handle(sock, messageInfo) {
   return balas(`✅ _Item *${getIndonesianItemName(key)}* x${arg.jumlah} berhasil ditambahkan ke ${ke[1].username}._`);
 }
 
-export default { handle, Commands: ['additem'], OnlyPremium: false, OnlyOwner: true };
+export default { handle, Commands: ['additem', 'addvoucher'], OnlyPremium: false, OnlyOwner: true };

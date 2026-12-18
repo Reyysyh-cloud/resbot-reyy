@@ -142,6 +142,7 @@ const ISI_VITUR_BARU = `*UPDATE RESBOT 1.6*
 20. .addmoney @user <jumlah> untuk menambah Money.
 21. .adddiamond @user <jumlah> untuk menambah Diamond.
 22. .additem @user <nama barang> <jumlah> untuk menambah item.
+23. .addvoucher @user <jumlah> untuk menambah Voucher.
 
 *CATATAN*
 - Inventory sekarang unlimited (tanpa batas kapasitas).
