@@ -3,7 +3,8 @@ import {
   getInventory, getUserProfile, addAnimal, getAnimals, feedAnimal,
   collectAnimalProduct, addFarm, getFarms, waterFarm, fertilizeFarm,
   harvestFarm, startCrafting, getCraftingQueue, collectCrafting,
-  getUserQuests, claimQuestReward, updateQuestProgress, MARKET_ITEMS
+  getUserQuests, claimQuestReward, updateQuestProgress, MARKET_ITEMS,
+  indonesianToKey, getIndonesianItemName
 } from '../../lib/resbot_econ.js';
 import { findUser, updateUser } from '../../lib/users.js';
 
@@ -51,38 +52,46 @@ const plugin = {
     }
 
     if (cmd === 'buy') {
-      const itemKey = args[0];
+      // Handle format: .beli <nama_bibit> <jumlah> [diamond] or .buy <key> <amount> [diamond]
+      // Extract raw key from first arg, resolve Indonesian name
+      let rawKey = args[0];
       const amount = parseInt(args[1]) || 1;
-      // Check for 'diamond' or '💎' as currency specifier ONLY in args[2+] (after item and amount)
+      // Check for 'diamond' or '💎' as currency specifier in args after amount
       const useDiamond = (args[2] && (args[2].toLowerCase() === 'diamond' || args[2] === '💎')) ||
                          (args[3] && (args[3].toLowerCase() === 'diamond' || args[3] === '💎'));
 
-      if (!itemKey) return m.reply(`❌ Format salah!\nContoh: \`${usedPrefix}buy seed_carrot 5\`\nAtau gunakan \`${usedPrefix}market\` untuk melihat daftar item.`);
+      // Resolve Indonesian name to internal key
+      const resolvedKey = indonesianToKey(rawKey) || rawKey;
 
-      const result = buyItem(sender, itemKey, amount, useDiamond);
+      if (!resolvedKey) return m.reply(`❌ Format salah!\nContoh: \`${usedPrefix}buy bibit padi 5\` atau \`${usedPrefix}market\` untuk melihat daftar item.`);
+
+      const result = buyItem(sender, resolvedKey, amount, useDiamond);
       if (!result.ok) {
         if (result.reason === 'item_not_found') return m.reply('❌ Item atau barang tersebut tidak ditemukan di market.');
         if (result.reason === 'insufficient_balance') return m.reply(`❌ Saldo tidak mencukupi! Anda butuh ${result.needed.toLocaleString()}, saldo Anda ${result.balance.toLocaleString()}.`);
-        if (result.reason === 'inventory_full') return m.reply(`❌ Inventory penuh! Kapasitas (${result.used}/${result.capacity}). Tingkatkan kandang atau tas Anda.`);
         return m.reply(`❌ Pembelian gagal: ${result.reason}`);
       }
 
+      // Update quest progress for buying (beli_item quest) and money collection
+      updateQuestProgress(sender, 'buy', 1);
       updateQuestProgress(sender, 'money', result.totalPrice);
-      if (itemKey === 'diamond') {
+      if (resolvedKey === 'diamond') {
         return m.reply(`✅ Berhasil membeli ${amount}x *Diamond* 💎 seharga ${result.totalPrice.toLocaleString()} 💰!\nDiamond Anda sekarang: ${result.newBalance} 💎`);
       }
       return m.reply(`✅ Berhasil membeli ${amount}x *${result.item}* seharga ${result.totalPrice.toLocaleString()} ${result.currency === 'diamond' ? '💎' : '💰'}!\nBarang telah dimasukkan ke inventory.`);
     }
 
     if (cmd === 'inventory' || cmd === 'inv') {
-      const inv = userProfile.inventory;
-      let teks = `🎒 **INVENTORY SAYA**\n\n👤 Nama: ${userProfile.username}\n📦 Kapasitas: ${userProfile.inventoryUsed}/${userProfile.inventoryCapacity}\n💰 Money: ${userProfile.money.toLocaleString()} | 💎 Diamond: ${userProfile.diamond}\n\nDaftar Item:\n`;
+      const inv = getInventory(sender);
+      let teks = `🎒 **INVENTORY SAYA**\n\n👤 Nama: ${userProfile.username}\n💰 Money: ${userProfile.money.toLocaleString()} | 💎 Diamond: ${userProfile.diamond}\n\nDaftar Item:\n`;
 
       if (inv.length === 0) {
         teks += `_Inventory kosong. Belanja dulu di .market_\n`;
       } else {
         inv.forEach((item, index) => {
-          teks += `${index + 1}. ${item.emoji} *${item.name}* (x${item.amount})\n`;
+          // Use Indonesian display name if available, otherwise use original name
+          const indonesianName = getIndonesianItemName(item.key);
+          teks += `${index + 1}. ${item.emoji} *${indonesianName}* (x${item.amount})\n`;
         });
       }
       teks += `\nGunakan \`${usedPrefix}sell <item> [jumlah]\` untuk menjual item.`;
@@ -90,12 +99,16 @@ const plugin = {
     }
 
     if (cmd === 'sell') {
-      const itemKey = args[0];
+      // Handle format: .jual <nama_item> <jumlah> or .sell <key> <amount>
+      let rawKey = args[0];
       const amount = parseInt(args[1]) || 1;
 
-      if (!itemKey) return m.reply(`❌ Format salah!\nContoh: \`${usedPrefix}sell carrot 5\``);
+      // Resolve Indonesian name to internal key
+      const resolvedKey = indonesianToKey(rawKey) || rawKey;
 
-      const result = sellItem(sender, itemKey, amount);
+      if (!resolvedKey) return m.reply(`❌ Format salah!\nContoh: \`${usedPrefix}sell bibit_padi 5\``);
+
+      const result = sellItem(sender, resolvedKey, amount);
       if (!result.ok) {
         if (result.reason === 'item_not_found') return m.reply('❌ Item tidak ditemukan.');
         if (result.reason === 'not_enough_items') return m.reply('❌ Jumlah item di inventory tidak mencukupi.');
@@ -104,7 +117,7 @@ const plugin = {
       }
 
       updateQuestProgress(sender, 'sell_harvest', amount);
-      if (itemKey === 'diamond') {
+      if (resolvedKey === 'diamond') {
         return m.reply(`✅ Berhasil menjual ${amount}x *Diamond* 💎 seharga ${result.totalPrice.toLocaleString()} 💰!\nSaldo Money baru: ${result.newMoney.toLocaleString()}`);
       }
       return m.reply(`✅ Berhasil menjual ${amount}x *${result.item}* seharga ${result.totalPrice.toLocaleString()} 💰!\nSaldo Money baru: ${result.newMoney.toLocaleString()}`);
@@ -157,11 +170,13 @@ const plugin = {
 
     if (cmd === 'kasihmakan') {
       const animalId = args[0];
-      const feedKey = args[1] || 'animal_feed_chicken';
+      // Resolve Indonesian feed name to internal key
+      const rawFeedKey = args[1] || 'animal_feed_chicken';
+      const resolvedFeedKey = indonesianToKey(rawFeedKey) || rawFeedKey;
 
       if (!animalId) return m.reply(`❌ Masukkan ID hewan!\nContoh: \`${usedPrefix}kasihmakan <id_hewan> animal_feed_chicken\``);
 
-      const res = feedAnimal(sender, animalId, feedKey);
+      const res = feedAnimal(sender, animalId, resolvedFeedKey);
       if (!res.ok) {
         if (res.reason === 'animal_not_found') return m.reply('❌ Hewan dengan ID tersebut tidak ditemukan.');
         if (res.reason === 'no_feed') return m.reply('❌ Pakan hewan di inventory habis! Beli pakan di .market.');
@@ -192,7 +207,7 @@ const plugin = {
       let teks = `🌱 **LADANG SAYA**\n\n👤 Pemilik: ${userProfile.username}\n🌾 Lahan Terpakai: ${farms.length}/${userProfile.farmSlots}\n\n`;
 
       if (farms.length === 0) {
-        teks += `_Belum ada tanaman di ladangmu. Beli bibit di_ \`${usedPrefix}market\` _lalu tanam!_\n\n`;
+        teks += `_Belum ada tanaman di ladangmu. Beli bibit di_ \`${usedPrefix}market\` _lalu tanam menggunakan nama Indonesia!\n\nContoh: \`${usedPrefix}tanam bibit padi 1\` atau \`${usedPrefix}tanam bibit wortel 3\`_\n\n`;
       } else {
         teks += `Daftar Tanaman:\n`;
         farms.forEach((farm, index) => {
@@ -201,7 +216,7 @@ const plugin = {
         });
       }
       teks += `💡 **Cara Bercocok Tanam:**\n` +
-              `- Tanam bibit: \`${usedPrefix}tanam <nama_bibit>\` (contoh: \`seed_carrot\`, \`seed_corn\`)\n` +
+              `- Tanam bibit: \`${usedPrefix}tanam <nama_bibit> [jumlah]\` (contoh: \`${usedPrefix}tanam bibit padi 1\`, \`${usedPrefix}tanam bibit wortel 3\`)\n` +
               `- Siram tanaman: \`${usedPrefix}siram <id_lahan>\`\n` +
               `- Beri pupuk: \`${usedPrefix}pupuk <id_lahan>\`\n` +
               `- Panen hasil: \`${usedPrefix}panen <id_lahan>\``;
@@ -209,10 +224,42 @@ const plugin = {
     }
 
     if (cmd === 'tanam') {
-      const seedKey = args[0];
-      if (!seedKey) return m.reply(`❌ Masukkan key bibit yang ingin ditanam!\nContoh: \`${usedPrefix}tanam seed_carrot\``);
+      // Handle format: .tanam bibit padi 10 or .tanam bibit wortel 5
+      // Or direct: .tanam seed_rice 3
+      let rawKey = args[0];
+      let amount = parseInt(args[1]) || 1;
 
-      const res = addFarm(sender, seedKey);
+      // Resolve Indonesian name to internal key
+      const resolvedKey = indonesianToKey(rawKey) || rawKey;
+
+      // If first arg is "bibit", extract the actual seed name from subsequent args
+      if (!resolvedKey && rawKey && rawKey.toLowerCase() === 'bibit') {
+        // Combine args[1] and args[2] as the bibit name, e.g. "bibit padi 5"
+        const nameParts = (args[1] || '').trim().split(/\s+/);
+        if (nameParts.length >= 1) {
+          // Last part could be amount, so check if last part is a number
+          const lastIsNum = !isNaN(parseInt(nameParts[nameParts.length - 1]));
+          if (lastIsNum && nameParts.length >= 2) {
+            amount = parseInt(nameParts.pop());
+            rawKey = nameParts.join(' ');
+          } else {
+            rawKey = nameParts.join(' ');
+          }
+          const key = indonesianToKey(rawKey) || rawKey;
+          if (key) {
+            resolvedKey = key;
+          }
+        }
+      }
+
+      // Fallback: try to resolve rawKey as Indonesian if it wasn't resolved
+      if (!resolvedKey && rawKey) {
+        resolvedKey = indonesianToKey(rawKey) || rawKey;
+      }
+
+      if (!resolvedKey) return m.reply(`❌ Masukkan key bibit yang ingin ditanam!\nContoh: \`${usedPrefix}tanam bibit padi 5\` atau \`${usedPrefix}tanam seed_rice\``);
+
+      const res = addFarm(sender, resolvedKey, amount);
       if (!res.ok) {
         if (res.reason === 'no_seed') return m.reply('❌ Bibit tersebut tidak ada di inventory Anda. Beli di .market.');
         if (res.reason === 'no_farm_slot') return m.reply(`❌ Lahan penuh! Kapasitas maksimal ${res.slots} lahan. Beli cangkul (\`tool_hoe\`) untuk menambah lahan.`);
@@ -236,6 +283,8 @@ const plugin = {
         return m.reply(`❌ Gagal menyiram: ${res.reason}`);
       }
 
+      // Update quest progress for watering
+      updateQuestProgress(sender, 'water', 1);
       return m.reply(`💧 Berhasil menyiram tanaman! Kualitas tanaman meningkat.`);
     }
 
@@ -252,6 +301,8 @@ const plugin = {
         return m.reply(`❌ Gagal memupuk: ${res.reason}`);
       }
 
+      // Update quest progress for fertilizing
+      updateQuestProgress(sender, 'fertilize', 1);
       return m.reply(`💩 Berhasil memberi pupuk! Pertumbuhan tanaman dipercepat.`);
     }
 
@@ -290,6 +341,30 @@ const plugin = {
 
       updateQuestProgress(sender, 'craft', 1);
       return m.reply(`✅ Berhasil memulai produksi *${res.craft.name}* ${res.craft.emoji}! Tunggu proses selesai.`);
+    }
+
+    if (cmd === 'info') {
+      // Handle format: .info <nama_item_indonesia> or .info <key>
+      let rawKey = args[0];
+      // Resolve Indonesian name to internal key
+      const resolvedKey = indonesianToKey(rawKey) || rawKey;
+
+      if (!resolvedKey) return m.reply(`❌ Masukkan nama item!\nContoh: \`${usedPrefix}info bibit padi\``);
+
+      const item = MARKET_ITEMS.items[resolvedKey];
+      if (!item) return m.reply('❌ Item tidak ditemukan di market.');
+
+      let teks = `📦 **INFO ITEM**\n\n`;
+      // Use Indonesian display name
+      const displayName = getIndonesianItemName(resolvedKey) || item.name;
+      teks += `Nama: *${displayName}*\n`;
+      teks += `Emoji: ${item.emoji}\n`;
+      teks += `Tipe: ${item.category}\n`;
+      if (item.price_money) teks += `Harga Beli: ${(item.price_money || 0).toLocaleString()} 💰\n`;
+      if (item.price_diamond) teks += `Harga Diamond: ${item.price_diamond} 💎\n`;
+      if (item.sell_price_money) teks += `Harga Jual: ${(item.sell_price_money || 0).toLocaleString()} 💰\n`;
+      if (item.description) teks += `Deskripsi: ${item.description}\n`;
+      return m.reply(teks);
     }
 
     if (cmd === 'quest' || cmd === 'dailyquest' || cmd === 'event') {

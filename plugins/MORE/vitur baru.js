@@ -1,5 +1,5 @@
 
-const ISI_VITUR_BARU = `*UPDATE RESBOT 1.5*
+const ISI_VITUR_BARU = `*UPDATE RESBOT 1.6*
 
 *FITUR USER (SEMUA MEMBER)*
 1. .cek untuk mengecek kualitas video.
@@ -13,7 +13,7 @@ const ISI_VITUR_BARU = `*UPDATE RESBOT 1.5*
 9. Antiflood. Lebih dari 5 pesan dalam 3 detik dapat membuat member dibisukan selama 5 menit.
 
 *FITUR ADMIN GRUP*
-1. .antimedia untuk menghapus otomatis stiker dan foto jomok.
+1. .antimedia untuk menghapus otomatis stiker dan foto tidak pantas.
 2. .aturan set <teks> untuk mengatur aturan grup.
 3. .warn @user untuk memberi peringatan kepada member.
 4. Member dengan 3 peringatan dapat dikeluarkan dari grup.
@@ -43,56 +43,70 @@ const ISI_VITUR_BARU = `*UPDATE RESBOT 1.5*
 2. XP dan sistem kenaikan Level.
 3. Combo Bonus untuk kemenangan beruntun.
 4. Daily Streak untuk hadiah bermain harian.
-5. Random Item sebagai hadiah kejutan.
-6. Mini Quest dengan hadiah tambahan.
-7. Hint dan jokes berdasarkan level.
+6. Random Item sebagai hadiah kejutan.
+7. Mini Quest dengan hadiah tambahan.
+8. Hint dan jokes berdasarkan level.
 
-*MARKET DAN SHOP*
-1. .market untuk membuka market.
-2. .shop untuk melihat toko.
-3. .buy untuk membeli barang.
-4. .sell untuk menjual barang.
-5. Sistem Money dan Diamond.
-6. Item, potion, dan equipment.
-7. Inventory untuk menyimpan barang.
-8. Riwayat transaksi market.
+*EKONOMI & MARKET*
+1. .pasar (.market, .shop) untuk membuka pasar dan melihat daftar barang.
+2. .harga (.price) untuk melihat harga barang.
+3. .beli <nama barang> [jumlah] untuk membeli barang dengan Money.
+   Contoh: .beli bibit wortel 5
+4. .beli <nama barang> [jumlah] diamond untuk membeli dengan Diamond.
+   Contoh: .beli bibit wortel 5 diamond
+5. .jual <nama barang> [jumlah] untuk menjual barang.
+   Contoh: .jual wortel 10
+6. .diamond untuk melihat saldo Diamond dan Money.
+7. .tas (.inventory, .inv) untuk melihat isi tas (inventory unlimited).
+   Contoh: .tas
+8. .pakai voucher [jumlah] untuk membuka voucher dan dapat hadiah acak.
+   Contoh: .pakai voucher 1 atau .pakai voucher 5
+   Hadiah: Money, Diamond, Potion XP, Bibit tanaman, Pupuk, Item langka
+9. .info <nama item> untuk melihat informasi detail item.
+   Contoh: .info pupuk
 
 *DIAMOND SYSTEM*
-1. Diamond sebagai mata uang premium.
-2. Diamond dari quest dan event.
+1. Diamond sebagai mata uang premium (1 Diamond = 100 Money).
+2. Diamond dari quest, event, dan daily login.
 3. Item khusus yang hanya bisa dibeli dengan Diamond.
 4. Diamond sebagai hadiah pencapaian.
 
 *PETERNAKAN*
-1. .farm / .ternak untuk membuka peternakan.
-2. Membeli ayam, bebek, sapi, kambing, dan hewan lainnya.
-3. Memberi makan dan merawat hewan.
-4. Mengumpulkan telur, susu, wol, dan hasil ternak.
-5. Menjual hewan dan hasil peternakan.
-6. Meningkatkan kapasitas kandang.
+1. .peternakan (.farm, .ternak, .kandang) untuk melihat kandang hewan.
+2. .belihewan <nama hewan> untuk membeli hewan ternak.
+   Contoh: .belihewan ayam
+3. .kasihmakan <id hewan> [nama pakan] untuk memberi makan hewan.
+   Contoh: .kasihmakan ayam_123 pakan ayam
+4. .panenhewan <id hewan> untuk mengambil hasil ternak (telur, susu, wol, daging).
+   Contoh: .panenhewan ayam_123
 
 *LADANG DAN PERKEBUNAN*
-1. .ladang untuk melihat lahan.
-2. .tanam untuk menanam bibit.
-3. .siram untuk menyiram tanaman.
-4. .pupuk untuk memberi pupuk.
-5. .panen untuk mengambil hasil tanaman.
-6. Menjual hasil panen.
-7. Membeli dan meningkatkan lahan.
+1. .ladang (.lahanku) untuk melihat lahan pertanian.
+2. .tanam <nama bibit> untuk menanam bibit.
+   Contoh: .tanam bibit wortel
+3. .siram <id lahan> untuk menyiram tanaman.
+   Contoh: .siram lahan_456
+4. .pupuk <id lahan> untuk memberi pupuk.
+   Contoh: .pupuk lahan_456
+5. .panen <id lahan> untuk memanen tanaman.
+   Contoh: .panen lahan_456
 
 *CRAFTING DAN PRODUKSI*
-1. .craft untuk membuat barang.
-2. .resep untuk melihat resep.
-3. .produksi untuk mengolah bahan.
-4. Mengubah hasil pertanian dan peternakan menjadi barang bernilai lebih tinggi.
+1. .craft / .resep / .produksi untuk melihat daftar resep dan membuat barang.
+2. Mengubah hasil pertanian dan peternakan menjadi barang bernilai lebih tinggi.
+   Contoh: .craft keju
 
 *QUEST DAN EVENT*
-1. .quest untuk melihat misi.
-2. Daily Quest.
-3. Weekly Quest.
-4. Quest peternakan dan perkebunan.
-5. Hadiah Money, Diamond, XP, dan Item.
-6. Event dengan hadiah terbatas.
+1. .quest / .dailyquest / .event untuk melihat misi harian & mingguan.
+2. .claimquest daily <id> / .claimquest weekly <id> untuk klaim hadiah quest.
+3. Daily Quest: Panen harian, Tanam bibit, Kumpulkan uang, Beli item, Siram tanaman, Pupuk tanam, Panen hewan, Kasih makan hewan, Craft item, Check-in harian.
+4. Weekly Quest: Panen besar, Tanam banyak, Kumpulkan uang besar, Craft banyak, Hewan banyak, Streak 7 hari, Item langka, Selesaikan quest.
+5. Hadiah: Money, Diamond, XP, dan Item.
+
+*ACHIEVEMENT & DAILY LOGIN*
+1. .dailylogin / .login untuk klaim hadiah harian (streak 1-7 hari).
+2. .achievement / .pencapaian untuk melihat daftar pencapaian.
+3. 6 Achievement: Petani Pemula, Petani Master, Pecinta Hewan, Kaya Raya, Kolektor Berlian, Ahli Kerajinan.
 
 *OWNER*
 1. .accall untuk mengaktifkan bot di semua grup.
@@ -116,16 +130,19 @@ const ISI_VITUR_BARU = `*UPDATE RESBOT 1.5*
 19. Pengelolaan ekonomi game dan transaksi.
 
 *CATATAN*
-Daftar Game Reward, Diamond, Peternakan, Ladang, Crafting, dan sebagian Quest merupakan rencana pengembangan. Perintahnya belum tentu aktif sampai implementasi selesai.
+- Inventory sekarang unlimited (tanpa batas kapasitas).
+- Sistem level, XP, daily login, achievement, dan event sudah aktif.
+- Contoh nama barang menggunakan bahasa Indonesia, bukan kode internal.
+- Perintah dalam kurung () adalah alias/alternatif nama perintah.
 
 RESBOT - MORE FEATURES COMING SOON`;
 
 export const TEKS_VITUR_MENU = ISI_VITUR_BARU;
 
 export const TEKS_VITUR_BARU = `*VITUR BARU*
-*Update 1.5 by Reyy Syh*
+*Update 1.6 by Reyy Syh*
 
-${ISI_VITUR_BARU.replace('*UPDATE RESBOT 1.5*\n\n', '')}`;
+${ISI_VITUR_BARU.replace('*UPDATE RESBOT 1.6*\n\n', '')}`;
 
 async function handle(sock, messageInfo) {
   const { remoteJid, message } = messageInfo;
