@@ -107,9 +107,14 @@ async function process(sock, messageInfo) {
       }
 
       await updateUser(senderLid, { level, level_cache });
+
+      // Update username jika masih default user_xxx tapi ada pushName
+      if (pushName && userData.username?.startsWith('user_')) {
+        await updateUser(senderLid, { username: pushName });
+      }
     } else {
       try {
-        const username = `user_${senderLid.toLowerCase()}`;
+        const username = pushName || `user_${senderLid.toLowerCase()}`;
         const res = registerUser(senderLid, username);
       } catch (error) {
         console.log('GAGAL REGISTER OTOMATIS :', error);

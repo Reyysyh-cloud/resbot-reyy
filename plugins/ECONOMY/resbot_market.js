@@ -32,19 +32,30 @@ const plugin = {
       }
 
       let teks = `🏪 **RESBOT MARKET & TOKO**\n\n💰 Money: ${userProfile.money.toLocaleString()}\n💎 Diamond: ${userProfile.diamond}\n\n`;
-      teks += `Daftar Barang / Hewan:\n`;
+      teks += `📦 **KATEGORI CURRENCY (Mata Uang)**\n`;
       items.slice(0, 20).forEach((item, index) => {
-        const priceStr = item.price_diamond ? `${item.price_diamond} 💎` : `${(item.price_money || 0).toLocaleString()} 💰`;
-        teks += `${index + 1}. ${item.emoji} *${item.name}*\n   Harga: ${priceStr}\n   Ketik: \`${usedPrefix}buy ${item.key}\`\n\n`;
+        let priceStr = '';
+        if (item.key === 'diamond') {
+          priceStr = `Beli: ${(item.price_money || 100).toLocaleString()} 💰 | Jual: ${(item.sell_price_money || 50).toLocaleString()} 💰`;
+        } else if (item.price_diamond) {
+          priceStr = `${item.price_diamond} 💎`;
+        } else if (item.price_money) {
+          priceStr = `${(item.price_money || 0).toLocaleString()} 💰`;
+        }
+        if (priceStr) {
+          teks += `${index + 1}. ${item.emoji} *${item.name}*\n   Harga: ${priceStr}\n   Ketik: \`${usedPrefix}buy ${item.key} [jumlah]\` atau \`${usedPrefix}buy ${item.key} [jumlah] diamond\`\n\n`;
+        }
       });
-      teks += `Gunakan \`${usedPrefix}buy <nama_item> [jumlah]\` untuk membeli.`;
+      teks += `\nGunakan \`${usedPrefix}buy <nama_item> [jumlah]\` untuk membeli dengan Money.\nGunakan \`${usedPrefix}buy <nama_item> [jumlah] diamond\` untuk membeli dengan Diamond.\nGunakan \`${usedPrefix}sell <nama_item> [jumlah]\` untuk menjual item.`;
       return m.reply(teks);
     }
 
     if (cmd === 'buy') {
       const itemKey = args[0];
       const amount = parseInt(args[1]) || 1;
-      const useDiamond = args.includes('diamond') || args.includes('💎');
+      // Check for 'diamond' or '💎' as currency specifier ONLY in args[2+] (after item and amount)
+      const useDiamond = (args[2] && (args[2].toLowerCase() === 'diamond' || args[2] === '💎')) ||
+                         (args[3] && (args[3].toLowerCase() === 'diamond' || args[3] === '💎'));
 
       if (!itemKey) return m.reply(`❌ Format salah!\nContoh: \`${usedPrefix}buy seed_carrot 5\`\nAtau gunakan \`${usedPrefix}market\` untuk melihat daftar item.`);
 
@@ -57,6 +68,9 @@ const plugin = {
       }
 
       updateQuestProgress(sender, 'money', result.totalPrice);
+      if (itemKey === 'diamond') {
+        return m.reply(`✅ Berhasil membeli ${amount}x *Diamond* 💎 seharga ${result.totalPrice.toLocaleString()} 💰!\nDiamond Anda sekarang: ${result.newBalance} 💎`);
+      }
       return m.reply(`✅ Berhasil membeli ${amount}x *${result.item}* seharga ${result.totalPrice.toLocaleString()} ${result.currency === 'diamond' ? '💎' : '💰'}!\nBarang telah dimasukkan ke inventory.`);
     }
 
@@ -90,22 +104,29 @@ const plugin = {
       }
 
       updateQuestProgress(sender, 'sell_harvest', amount);
+      if (itemKey === 'diamond') {
+        return m.reply(`✅ Berhasil menjual ${amount}x *Diamond* 💎 seharga ${result.totalPrice.toLocaleString()} 💰!\nSaldo Money baru: ${result.newMoney.toLocaleString()}`);
+      }
       return m.reply(`✅ Berhasil menjual ${amount}x *${result.item}* seharga ${result.totalPrice.toLocaleString()} 💰!\nSaldo Money baru: ${result.newMoney.toLocaleString()}`);
     }
 
     if (cmd === 'farm' || cmd === 'ternak' || cmd === 'kandang') {
       const animals = userProfile.animals;
-      let teks = `🐄 **PETERNAKAN SAYA**\n\n👤 Pemilik: ${userProfile.username}\n🏠 Kapasitas Kandang: ${animals.length}/${userProfile.coopCapacity}\n\nDaftar Hewan:\n`;
+      let teks = `🐄 **PETERNAKAN SAYA**\n\n👤 Pemilik: ${userProfile.username}\n🏠 Kapasitas Kandang: ${animals.length}/${userProfile.coopCapacity}\n\n`;
 
       if (animals.length === 0) {
-        teks += `_Belum ada hewan di kandang. Beli hewan di .market_\n`;
+        teks += `_Kandangmu masih kosong. Yuk beli hewan ternak di_ \`${usedPrefix}market\` _!\n\n`;
       } else {
+        teks += `Daftar Hewan Ternak:\n`;
         animals.forEach((animal, index) => {
           const statusProd = animal.productionReady ? '✨ Siap panen hasil!' : '⏳ Sedang tumbuh';
-          teks += `${index + 1}. ${animal.emoji} *${animal.name}*\n   Kesehatan: ${animal.health}% | Lapar: ${animal.hunger}%\n   Status: ${statusProd}\n   ID: \`${animal.id}\`\n\n`;
+          teks += `${index + 1}. ${animal.emoji} *${animal.name}*\n   Kesehatan: ${animal.health}% | Lapar: ${animal.hunger}%\n   Status: ${statusProd}\n   ID Hewan: \`${animal.id}\`\n\n`;
         });
       }
-      teks += `Command terkait:\n- \`${usedPrefix}belihewan <key>\`\n- \`${usedPrefix}kasihmakan <id_hewan> <feed_key>\`\n- \`${usedPrefix}panenhewan <id_hewan>\``;
+      teks += `💡 **Cara Merawat & Panen:**\n` +
+              `- Beli hewan: \`${usedPrefix}belihewan <nama_hewan>\` (contoh: \`chicken\`, \`cow\`, \`rabbit\`)\n` +
+              `- Beri makan: \`${usedPrefix}kasihmakan <id_hewan>\`\n` +
+              `- Panen hasil: \`${usedPrefix}panenhewan <id_hewan>\``;
       return m.reply(teks);
     }
 
@@ -168,17 +189,22 @@ const plugin = {
 
     if (cmd === 'ladang' || cmd === 'lahanku') {
       const farms = userProfile.farms;
-      let teks = `🌱 **LADANG SAYA**\n\n👤 Pemilik: ${userProfile.username}\n🌾 Lahan Terpakai: ${farms.length}/${userProfile.farmSlots}\n\nDaftar Tanaman:\n`;
+      let teks = `🌱 **LADANG SAYA**\n\n👤 Pemilik: ${userProfile.username}\n🌾 Lahan Terpakai: ${farms.length}/${userProfile.farmSlots}\n\n`;
 
       if (farms.length === 0) {
-        teks += `_Belum ada tanaman di ladang. Beli bibit di .market dan tanam dengan .tanam_\n`;
+        teks += `_Belum ada tanaman di ladangmu. Beli bibit di_ \`${usedPrefix}market\` _lalu tanam!_\n\n`;
       } else {
+        teks += `Daftar Tanaman:\n`;
         farms.forEach((farm, index) => {
           const statusStr = farm.status === 'ready' ? '✨ Siap panen!' : `⏳ Progres: ${farm.progress}% (Air: ${farm.waterGiven}/${farm.waterNeeded}, Pupuk: ${farm.fertilizerGiven}/${farm.fertilizerNeeded})`;
-          teks += `${index + 1}. ${farm.emoji} *${farm.name}*\n   Status: ${statusStr}\n   ID: \`${farm.id}\`\n\n`;
+          teks += `${index + 1}. ${farm.emoji} *${farm.name}*\n   Status: ${statusStr}\n   ID Lahan: \`${farm.id}\`\n\n`;
         });
       }
-      teks += `Command terkait:\n- \`${usedPrefix}tanam <seed_key>\`\n- \`${usedPrefix}siram <id_lahan>\`\n- \`${usedPrefix}pupuk <id_lahan>\`\n- \`${usedPrefix}panen <id_lahan>\``;
+      teks += `💡 **Cara Bercocok Tanam:**\n` +
+              `- Tanam bibit: \`${usedPrefix}tanam <nama_bibit>\` (contoh: \`seed_carrot\`, \`seed_corn\`)\n` +
+              `- Siram tanaman: \`${usedPrefix}siram <id_lahan>\`\n` +
+              `- Beri pupuk: \`${usedPrefix}pupuk <id_lahan>\`\n` +
+              `- Panen hasil: \`${usedPrefix}panen <id_lahan>\``;
       return m.reply(teks);
     }
 
@@ -247,11 +273,11 @@ const plugin = {
     if (cmd === 'craft' || cmd === 'resep' || cmd === 'produksi') {
       const recipeKey = args[0];
       if (!recipeKey) {
-        let teks = `🔨 **SISTEM CRAFTING RESBOT**\n\nDaftar Resep:\n`;
+        let teks = `🔨 **SISTEM PRODUKSI / KERAJINAN (CRAFTING)**\n\nDaftar Resep Pembuatan:\n`;
         Object.entries(CRAFTING_RECIPES).forEach(([k, r], i) => {
-          teks += `${i + 1}. ${r.emoji} *${r.name}* (\`${k}\`)\n   Bahan: ${Object.entries(r.ingredients).map(([ing, amt]) => `${amt} ${ing}`).join(', ')}\n\n`;
+          teks += `${i + 1}. ${r.emoji} *${r.name}* (Kode: \`${k}\`)\n   Bahan yang dibutuhkan: ${Object.entries(r.ingredients).map(([ing, amt]) => `${amt} ${ing}`).join(', ')}\n\n`;
         });
-        teks += `Gunakan \`${usedPrefix}craft <recipe_key>\` untuk mulai membuat produk.`;
+        teks += `💡 Ketik \`${usedPrefix}craft <kode_resep>\` untuk mulai membuat barang.`;
         return m.reply(teks);
       }
 
