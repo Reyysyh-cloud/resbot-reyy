@@ -1,110 +1,94 @@
+
 import { askAI } from '../lib/aiChat.js';
 
 const sedangProses = new Set();
 
 function norm(jid) {
-  return jid ? String(jid).replace(/:\d+(?=@)/, '') : '';
+  return String(jid || '').split(':')[0].toLowerCase();
 }
 
-function cocok(a, b) {
-  const x = norm(a);
-  const y = norm(b);
-
-  if (!x || !y) return false;
-  if (x === y) return true;
-
-  const nx = x.split('@')[0].replace(/\D/g, '');
-  const ny = y.split('@')[0].replace(/\D/g, '');
-
-  return nx.length >= 7 && nx === ny;
+function samaJid(a, b) {
+  if (!a || !b) return false;
+  return norm(a) === norm(b);
 }
 
-function botJids(sock) {
-  return [
-    sock?.user?.id,
-    sock?.user?.lid,
-    global.phone_number_bot
-      ? `${String(global.phone_number_bot).replace(/\D/g, '')}@s.whatsapp.net`
-      : null,
-  ].filter(Boolean);
+function getContext(message) {
+  const msg = message?.message || {};
+
+  return (
+    msg.extendedTextMessage?.contextInfo ||
+    msg.imageMessage?.contextInfo ||
+    msg.videoMessage?.contextInfo ||
+    msg.documentMessage?.contextInfo ||
+    msg.audioMessage?.contextInfo ||
+    msg.stickerMessage?.contextInfo ||
+    null
+  );
 }
 
 async function process(sock, info) {
   const {
     remoteJid,
     message,
-    senderLid,
     sender,
+    senderLid,
     content,
     fullText,
     prefix,
-    mentionedJid,
-    quotedMessage,
     fromMe,
     isBot,
-    isTagSw,
-    isTagSwGc,
   } = info;
 
   try {
-    if (
-      !remoteJid ||
-      !message?.key ||
-      fromMe ||
-      isBot ||
-      isTagSw ||
-      isTagSwGc
-    ) return true;
+    if (!remoteJid || !message?.key) return true;
+    if (fromMe || message.key.fromMe || isBot) return true;
 
-    // Command ber-prefix ditangani plugin masing-masing.
+    // Command .ai ditangani plugin AI, bukan handler ini.
     if (prefix) return true;
 
     const teks = String(content || fullText || '').trim();
     if (!teks) return true;
 
-    const ids = botJids(sock);
+    const context = getContext(message);
 
-    // Pemicu 1: bot ditag.
-    const ditag =
-      Array.isArray(mentionedJid) &&
-      mentionedJid.some(jid =>
-        ids.some(bot => cocok(jid, bot))
-      );
+    const botIds = [
+      sock?.user?.id,
+      sock?.user?.lid,
+    ].filter(Boolean);
 
-    // Pemicu 2: pesan bot di-reply.
-    const pengirimKutipan =
-      quotedMessage?.sender ||
-      quotedMessage?.participant ||
-      quotedMessage?.key?.participant ||
-      quotedMessage?.key?.remoteJid;
+    // Deteksi tag dari data WhatsApp asli.
+    const mentions = context?.mentionedJid || [];
 
-    const dibalas = ids.some(bot =>
-      cocok(pengirimKutipan, bot)
+    const ditag = mentions.some(jid =>
+      botIds.some(bot => samaJid(jid, bot))
     );
 
-    if (!ditag && !dibalas) return true;
+    // Deteksi reply dari participant pada contextInfo.
+    const quotedParticipant = context?.participant;
 
-    const pertanyaan =
-      teks.replace(/@\d{5,}/g, '').trim() ||
-      'Halo, ada yang bisa kamu bantu?';
+    const replyBot = botIds.some(bot =>
+      samaJid(quotedParticipant, bot)
+    );
+
+    if (!ditag && !replyBot) return true;
 
     const userId = senderLid || sender || remoteJid;
-    const key = `${remoteJid}:${userId}`;
+    const processId = `${remoteJid}:${userId}`;
 
-    if (sedangProses.has(key)) return true;
-    sedangProses.add(key);
+    if (sedangProses.has(processId)) return true;
+    sedangProses.add(processId);
 
     try {
       await sock.sendMessage(remoteJid, {
-        react: { text: '⏳', key: message.key },
+        react: {
+          text: '⏳',
+          key: message.key,
+        },
       });
 
-      const konteks =
-        typeof quotedMessage?.text === 'string'
-          ? quotedMessage.text.slice(0, 1500)
-          : '';
+      const pertanyaan = teks.replace(/@\d{5,}/g, '').trim();
 
-      const { text } = await askAI(userId, pertanyaan, konteks);
+      const { text } = await askAI(userId, pertanyaan);
 
       await sock.sendMessage(
         remoteJid,
@@ -113,23 +97,16 @@ async function process(sock, info) {
       );
 
       await sock.sendMessage(remoteJid, {
-        react: { text: '✅', key: message.key },
-      });
-    } catch (error) {
-      console.error('[AI AUTO]', error?.message || error);
-
-      await sock.sendMessage(
-        remoteJid,
-        {
-          text: '⚠️ AI sedang mengalami gangguan. Coba lagi sebentar ya.',
+        react: {
+          text: '✅',
+          key: message.key,
         },
-        { quoted: message }
-      );
+      });
     } finally {
-      sedangProses.delete(key);
+      sedangProses.delete(processId);
     }
   } catch (error) {
-    console.error('[AI AUTO HANDLER]', error?.message || error);
+    console.error('[AI AUTO REPLY]', error?.stack || error);
   }
 
   return true;
