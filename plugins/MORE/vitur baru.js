@@ -81,15 +81,22 @@ const ISI_VITUR_BARU = `*UPDATE RESBOT 1.6*
    Contoh: .panenhewan ayam_123
 
 *LADANG DAN PERKEBUNAN*
-1. .ladang (.lahanku) untuk melihat lahan pertanian.
-2. .tanam <nama bibit> untuk menanam bibit.
-   Contoh: .tanam bibit wortel
-3. .siram <id lahan> untuk menyiram tanaman.
-   Contoh: .siram lahan_456
-4. .pupuk <id lahan> untuk memberi pupuk.
-   Contoh: .pupuk lahan_456
-5. .panen <id lahan> untuk memanen tanaman.
-   Contoh: .panen lahan_456
+1. .ladang (.lahanku) untuk melihat lahan, kapasitas, dan jumlah tanaman.
+2. .belilahan untuk melihat kapasitas lahan dan harga lahan berikutnya.
+   .belilahan 1 atau .belilahan 10 untuk membeli lahan dengan Money.
+   Kapasitas awal 3 lahan. Harga mulai 5.000 dan naik 1.000 untuk setiap lahan yang dibeli.
+   Cangkul tetap memberi bonus +2 lahan dan dijumlahkan dengan lahan yang dibeli.
+3. .tanam <nama bibit> <jumlah> untuk menanam bibit.
+   Contoh: .tanam bibit wortel 100
+   Berapa pun jumlah bibit dalam satu perintah hanya memakai 1 lahan.
+4. .siram <id lahan> untuk menyiram tanaman (1 penyiram per tanaman).
+   Contoh: .siram farm_123
+5. .pupuk <id lahan> untuk memberi pupuk (1 pupuk per tanaman).
+   Contoh: .pupuk farm_123
+6. .panen <id lahan> untuk memanen tanaman. Hasil panen sebanyak jumlah tanaman.
+   Contoh: .panen farm_123
+7. .sell <nama hasil panen> <jumlah> untuk menjual hasil panen.
+   Contoh: .sell padi 100
 
 *CRAFTING DAN PRODUKSI*
 1. .craft / .resep / .produksi untuk melihat daftar resep dan membuat barang.
@@ -143,6 +150,15 @@ const ISI_VITUR_BARU = `*UPDATE RESBOT 1.6*
 21. .adddiamond @user <jumlah> untuk menambah Diamond.
 22. .additem @user <nama barang> <jumlah> untuk menambah item.
 23. .addvoucher @user <jumlah> untuk menambah Voucher.
+24. .add<nama barang> @user <jumlah> untuk menambah barang Market tertentu.
+   Contoh: .addpadi @user 100, .addpupuk @user 10, .addvoucher @user 5
+25. DISTRIBUSI MASSAL: ganti @user dengan allmember untuk membagikan ke semua member grup tempat command dijalankan.
+   .addvoucher allmember 50
+   .adddiamond allmember 50
+   .addpadi allmember 100
+   .addpupuk allmember 10
+   .additem allmember <nama barang> <jumlah>
+   Berlaku untuk seluruh barang Market. Hanya member terdaftar di grup itu yang menerima, bot diabaikan, dan tiap member hanya menerima sekali per perintah.
 
 *CATATAN*
 - Inventory sekarang unlimited (tanpa batas kapasitas).

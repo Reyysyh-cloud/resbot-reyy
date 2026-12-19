@@ -17,7 +17,7 @@ async function handle(sock, messageInfo) {
   let t = `👤 *PROFIL ${p.nama.toUpperCase()}*\n\n`;
   t += `💰 Money: ${fmt(p.money)}\n💎 Diamond: ${fmt(p.diamond)}\n⭐ Level: ${p.level} | ✨ XP: ${fmt(p.xp)}\n🏦 Kekayaan: ${fmt(p.kekayaan)}\n\n`;
   t += `🎮 *Statistik*\n🔥 Streak login: ${p.streak} hari\n🏆 Achievement: ${p.achievement}\n\n`;
-  t += `🌾 *Ladang*\nPetak aktif: ${p.petak}\nTotal panen: ${p.panen}\n\n`;
+  t += `🌾 *Ladang*\nPetak aktif: ${p.petak}\nTotal tanaman: ${fmt(p.tanaman)}\nTotal panen: ${p.panen}\n\n`;
   t += `🐄 *Peternakan*\nJumlah hewan: ${p.hewan}\n\n`;
   t += `🎒 *Inventory* (${items.length} jenis)\n`;
   t += items.length ? items.map((i, n) => `${n + 1}. ${i.emoji} ${i.nama} x${fmt(i.amount)}`).join('\n') : '_Kosong_';

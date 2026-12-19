@@ -1,5 +1,6 @@
 import { resolveUser, updateUser } from '../../lib/users.js';
 import { sendMessageWithMention } from '../../lib/utils.js';
+import { bagikanKeSemuaMember } from '../../lib/distribusi.js';
 
 async function handle(sock, messageInfo) {
   const { remoteJid, message, content, prefix, command, senderLid, senderType, mentionedJid, isQuoted } =
@@ -13,6 +14,11 @@ async function handle(sock, messageInfo) {
       `_💬 Atau reply pesan user lalu ketik: *${prefix + command} 100*_\n\n` +
       `_me = menambahkan diamond ke akun Anda sendiri_`;
     return sock.sendMessage(remoteJid, { text: tex }, { quoted: message });
+  }
+
+  // .adddiamond allmember 50: semua member grup ini
+  if (/^allmember\s+\d+\s*$/i.test(content.trim())) {
+    return bagikanKeSemuaMember(sock, messageInfo, 'diamond', parseInt(content.trim().split(/\s+/)[1], 10));
   }
 
   // Jumlah = kata terakhir (spasi ganda setelah mention tidak masalah).
