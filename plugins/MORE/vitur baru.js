@@ -97,6 +97,11 @@ const ISI_VITUR_BARU = `*UPDATE RESBOT 1.6*
    Contoh: .panen farm_123
 7. .sell <nama hasil panen> <jumlah> untuk menjual hasil panen.
    Contoh: .sell padi 100
+8. .panenall untuk memanen semua tanaman yang sudah siap sekaligus.
+9. .jualpanenall untuk menjual seluruh hasil panen di inventory.
+10. .hapusladang all untuk menghapus semua tanaman.
+    .hapusladang <nama tanaman> untuk menghapus satu jenis, contoh: .hapusladang stroberi atau .hapusladang padi.
+    Bot menampilkan jumlah tanaman dan meminta konfirmasi (ketik ulang dengan tambahan "ya"). Bibit tidak dikembalikan.
 
 *CRAFTING DAN PRODUKSI*
 1. .craft / .resep / .produksi untuk melihat daftar resep dan membuat barang.

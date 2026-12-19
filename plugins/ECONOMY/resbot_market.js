@@ -2,7 +2,7 @@ import {
   getAllMarketItems, getMarketItemsByCategory, buyItem, sellItem,
   getInventory, getUserProfile, addAnimal, getAnimals, feedAnimal,
   collectAnimalProduct, addFarm, getLandInfo, buyLand, getFarms, waterFarm, fertilizeFarm,
-  harvestFarm, startCrafting, getCraftingQueue, collectCrafting,
+  harvestFarm, harvestAll, sellAllCrops, countFarms, clearFarms, startCrafting, getCraftingQueue, collectCrafting,
   getUserQuests, claimQuestReward, updateQuestProgress, MARKET_ITEMS,
   indonesianToKey, getIndonesianItemName, cropInfo
 } from '../../lib/resbot_econ.js';
@@ -21,8 +21,17 @@ function parseNamaJumlah(args) {
 // Nama tampil: kunci item Market -> nama Indonesia; hasil panen (rice) -> Padi; selain itu apa adanya.
 const namaTampil = (key) => (MARKET_ITEMS.items[key] || MARKET_ITEMS.currency[key] ? getIndonesianItemName(key) : cropInfo(key)?.name || key);
 
+// "padi" / "bibit padi" / "stroberi" / "seed_rice" -> kunci bibit, atau undefined. Kata "bibit" saja tidak cocok.
+function cariKunciBibit(teks) {
+  const nama = String(teks || '').toLowerCase().trim();
+  const polos = nama.replace(/^(bibit|seed)[\s_]*/, '').replace(/\s+/g, '_');
+  if (!polos) return undefined;
+  return [`seed_${polos}`, indonesianToKey(nama), indonesianToKey(`bibit ${polos.replace(/_/g, ' ')}`), polos]
+    .find((k) => k && MARKET_ITEMS.items[k]?.category === 'seed');
+}
+
 const plugin = {
-  command: ['market', 'shop', 'buy', 'sell', 'price', 'diamond', 'topdiamond', 'inventory', 'inv', 'use', 'item', 'farm', 'ternak', 'belihewan', 'kandang', 'kasihmakan', 'rawat', 'panenhewan', 'jualhewan', 'ladang', 'tanam', 'siram', 'pupuk', 'panen', 'lahanku', 'belilahan', 'craft', 'resep', 'produksi', 'quest', 'dailyquest', 'event'],
+  command: ['market', 'shop', 'buy', 'sell', 'price', 'diamond', 'topdiamond', 'inventory', 'inv', 'use', 'item', 'farm', 'ternak', 'belihewan', 'kandang', 'kasihmakan', 'rawat', 'panenhewan', 'jualhewan', 'ladang', 'tanam', 'siram', 'pupuk', 'panen', 'panenall', 'jualpanenall', 'hapusladang', 'lahanku', 'belilahan', 'craft', 'resep', 'produksi', 'quest', 'dailyquest', 'event'],
   help: ['market', 'buy', 'sell', 'inventory', 'diamond', 'farm', 'ladang', 'craft', 'quest'],
   tags: ['economy'],
   run: async (m, { conn, command, args, text, usedPrefix }) => {
@@ -241,6 +250,8 @@ Daftar Item:
               `- Siram tanaman: \`${usedPrefix}siram <id_lahan>\` (butuh 1 penyiram per tanaman)\n` +
               `- Beri pupuk: \`${usedPrefix}pupuk <id_lahan>\` (butuh 1 pupuk per tanaman)\n` +
               `- Panen hasil: \`${usedPrefix}panen <id_lahan>\`\n` +
+              `- Panen semua yang siap: \`${usedPrefix}panenall\` | Jual semua hasil panen: \`${usedPrefix}jualpanenall\`\n` +
+              `- Bersihkan ladang: \`${usedPrefix}hapusladang all\` atau \`${usedPrefix}hapusladang padi\`\n` +
               `- Tambah lahan: \`${usedPrefix}belilahan\` (atau beli cangkul, +2 lahan)`;
       return m.reply(teks);
     }
@@ -281,11 +292,8 @@ Daftar Item:
       const parts = [...args];
       const amount = /^\d+$/.test(parts[parts.length - 1] || '') ? parseInt(parts.pop(), 10) : 1;
       const nama = parts.join(' ').toLowerCase();
-      const polos = nama.replace(/^(bibit|seed)[\s_]*/, '').replace(/\s+/g, '_');
-      if (!polos || amount < 1) return m.reply(`❌ Masukkan nama bibit yang ingin ditanam!\nContoh: \`${usedPrefix}tanam bibit padi 5\` atau \`${usedPrefix}tanam seed_rice\``);
-      // Nama bibit lengkap dicocokkan dulu; "bibit" saja tidak boleh jatuh ke tebakan sebagian.
-      const resolvedKey = [`seed_${polos}`, indonesianToKey(nama), indonesianToKey(`bibit ${polos.replace(/_/g, ' ')}`), polos]
-        .find((k) => k && MARKET_ITEMS.items[k]?.category === 'seed');
+      if (!nama || amount < 1) return m.reply(`❌ Masukkan nama bibit yang ingin ditanam!\nContoh: \`${usedPrefix}tanam bibit padi 5\` atau \`${usedPrefix}tanam seed_rice\``);
+      const resolvedKey = cariKunciBibit(nama);
       if (!resolvedKey) return m.reply(`❌ Bibit *${nama}* tidak ditemukan.\nContoh: \`${usedPrefix}tanam bibit padi 5\``);
 
       const res = addFarm(sender, resolvedKey, amount);
@@ -356,6 +364,59 @@ Daftar Item:
 
       updateQuestProgress(sender, 'harvest', res.amount, { item: res.product });
       return m.reply(`🌾 Berhasil memanen ${res.quantity.toLocaleString()} tanaman: ${res.amount.toLocaleString()}x *${namaTampil(res.product)}* (Kualitas: ${res.quality})! Hasil panen masuk ke inventory.\nJual dengan \`${usedPrefix}sell <nama>\`, contoh: \`${usedPrefix}sell ${namaTampil(res.product).toLowerCase()} ${res.amount}\`.`);
+    }
+
+    if (cmd === 'panenall') {
+      const res = harvestAll(sender);
+      if (!res.ok) {
+        if (res.reason === 'no_farms') return m.reply(`🌱 Ladang Anda kosong. Tanam dulu dengan \`${usedPrefix}tanam bibit padi 10\`.`);
+        return m.reply(`⏳ Belum ada tanaman yang siap panen (${res.total} lahan masih tumbuh). Cek progres di \`${usedPrefix}ladang\`.`);
+      }
+      let t = `🌾 **PANEN MASSAL BERHASIL**\n\n`;
+      for (const r of res.hasil) t += `• ${cropInfo(r.product)?.emoji || '📦'} ${namaTampil(r.product)}: ${r.amount.toLocaleString()} (${r.tanaman.toLocaleString()} tanaman, ${r.petak} lahan)\n`;
+      t += `\nTotal: ${res.totalAmount.toLocaleString()} hasil panen dari ${res.petak} lahan.`;
+      if (res.belumSiap) t += `\n⏳ ${res.belumSiap} lahan belum siap panen.`;
+      t += `\nJual semuanya dengan \`${usedPrefix}jualpanenall\`.`;
+      return m.reply(t);
+    }
+
+    if (cmd === 'jualpanenall') {
+      const res = sellAllCrops(sender);
+      if (!res.ok) return m.reply(`❌ Tidak ada hasil panen di inventory. Panen dulu dengan \`${usedPrefix}panenall\`.`);
+      updateQuestProgress(sender, 'sell_harvest', res.totalAmount);
+      let t = `💰 **JUAL PANEN MASSAL BERHASIL**\n\n`;
+      for (const r of res.hasil) t += `• ${r.emoji} ${r.name} x${r.amount.toLocaleString()} = ${r.harga.toLocaleString()} 💰\n`;
+      t += `\nTotal terjual: ${res.totalAmount.toLocaleString()} hasil panen\nPendapatan: ${res.totalPrice.toLocaleString()} 💰\nSaldo Money baru: ${res.newMoney.toLocaleString()}`;
+      return m.reply(t);
+    }
+
+    if (cmd === 'hapusladang') {
+      const t = [...args];
+      const konfirmasi = /^(ya|konfirmasi|yes)$/i.test(t[t.length - 1] || '');
+      if (konfirmasi) t.pop();
+      const nama = t.join(' ').toLowerCase();
+      const contoh = `Contoh: \`${usedPrefix}hapusladang all\`, \`${usedPrefix}hapusladang padi\`, \`${usedPrefix}hapusladang stroberi\``;
+      if (!nama) return m.reply(`🗑️ **HAPUS LADANG**\n\nMenghapus tanaman tanpa perlu ID lahan.\n${contoh}\n\n⚠️ Bibit tidak dikembalikan. Sebelum dihapus, Anda akan diminta konfirmasi.`);
+
+      const semua = nama === 'all' || nama === 'semua';
+      const seedKey = semua ? null : cariKunciBibit(nama);
+      if (!semua && !seedKey) return m.reply(`❌ Tanaman *${nama}* tidak ditemukan.\n${contoh}`);
+
+      const info = countFarms(sender, seedKey);
+      const label = semua ? 'SEMUA tanaman' : `semua tanaman ${(info.jenis[0]?.name || nama).replace(/^Bibit\s+/i, '')}`;
+      if (!info.petak) return m.reply(semua ? '🌱 Ladang Anda sudah kosong.' : `🌱 Tidak ada tanaman *${nama}* di ladang Anda.`);
+
+      if (!konfirmasi) {
+        const rinci = info.jenis.map((r) => `• ${r.emoji} ${r.name.replace(/^Bibit\s+/i, '')}: ${r.tanaman.toLocaleString()} tanaman di ${r.petak} lahan`).join('\n');
+        return m.reply(
+          `⚠️ **KONFIRMASI HAPUS LADANG**\n\nAnda akan menghapus ${label}:\n${rinci}\n\n` +
+          `Total: ${info.tanaman.toLocaleString()} tanaman di ${info.petak} lahan.\n` +
+          `Bibit TIDAK dikembalikan dan tindakan ini tidak bisa dibatalkan.\n\n` +
+          `Ketik \`${usedPrefix}hapusladang ${nama} ya\` untuk melanjutkan.`,
+        );
+      }
+      const res = clearFarms(sender, seedKey);
+      return m.reply(`🗑️ Berhasil menghapus ${res.tanaman.toLocaleString()} tanaman dari ${res.petak} lahan. Lahan kini kosong dan bisa ditanami lagi.`);
     }
 
     if (cmd === 'craft' || cmd === 'resep' || cmd === 'produksi') {
