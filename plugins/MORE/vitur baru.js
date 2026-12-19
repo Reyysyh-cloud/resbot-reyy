@@ -103,6 +103,22 @@ const ISI_VITUR_BARU = `*UPDATE RESBOT 1.6*
     .hapusladang <nama tanaman> untuk menghapus satu jenis, contoh: .hapusladang stroberi atau .hapusladang padi.
     Bot menampilkan jumlah tanaman dan meminta konfirmasi (ketik ulang dengan tambahan "ya"). Bibit tidak dikembalikan.
 
+*LEVEL, MINING, DAN BELIUNG*
+1. .level (.rank) untuk melihat level, total XP, XP menuju level berikutnya, dan status booster XP.
+2. .tambang (.menambang, .mining, .maining) untuk menambang bahan di area Surface.
+   .tambang area untuk melihat daftar area. Contoh: .tambang gua
+   Tiap tambang memakai 1 durability beliung, punya cooldown, dan memberi XP.
+3. .beliung untuk melihat status beliung, durability, dan daftar tingkat (Kayu, Batu, Besi, Berlian, Netherite).
+   .beliung beli <kayu|batu|besi|berlian|netherite> [diamond] untuk membeli beliung (satu per pemain).
+4. .upgradebeliung [diamond] untuk naik ke tingkat beliung berikutnya.
+5. .repairbeliung untuk memperbaiki beliung memakai Kit Perbaikan tingkat yang sama.
+6. .market mining untuk melihat beliung, kit perbaikan, dan bahan tambang.
+   Contoh: .buy beliung kayu | .buy kit perbaikan kayu | .sell batu bara 10
+7. Booster XP: .pakai ramuan xp (2x, 1 jam), .pakai xp booster kecil (2x, 1 jam),
+   .pakai xp booster sedang (3x, 3 jam), .pakai xp booster besar (5x, 6 jam).
+   Pemakaian booster yang sama memperpanjang waktu; booster lain baru bisa dipakai setelah habis.
+8. .peringkat level dan .peringkat xp untuk melihat peringkat level dan XP.
+
 *CRAFTING DAN PRODUKSI*
 1. .craft / .resep / .produksi untuk melihat daftar resep dan membuat barang.
 2. Mengubah hasil pertanian dan peternakan menjadi barang bernilai lebih tinggi.

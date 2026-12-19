@@ -60,18 +60,15 @@ const plugin = {
 
     if (cmd === 'market' || cmd === 'shop' || cmd === 'price') {
       const category = args[0]?.toLowerCase();
-      let items = getAllMarketItems();
-      if (category && ['currency', 'items', 'animals'].includes(category)) {
-        items = MARKET_ITEMS[category] ? Object.entries(MARKET_ITEMS[category]).map(([k, i]) => ({ ...i, key: k, category })) : items;
-      } else {
-        // If no category specified, group by category
-        const grouped = {
-          currency: items.filter(i => i.category === 'currency'),
-          items: items.filter(i => i.category === 'items'),
-          animals: items.filter(i => i.category === 'animals'),
-        };
-        items = [...grouped.currency, ...grouped.items, ...grouped.animals];
-      }
+      const MINING_CATS = ['mining_material', 'pickaxe', 'pickaxe_repair'];
+      // Kelompok tampilan: barang tambang dipisah dari 'items' supaya bisa difilter (.market mining)
+      const grup = (i) => (i.category === 'items' && MINING_CATS.includes(MARKET_ITEMS.items[i.key]?.category) ? 'mining' : i.category);
+      const semuaItem = getAllMarketItems().map((i) => ({ ...i, category: grup(i) }));
+      const urutan = ['currency', 'items', 'mining', 'animals'];
+      const filter = { mining: 'mining', tambang: 'mining', currency: 'currency', items: 'items', animals: 'animals' }[category];
+      const items = urutan
+        .filter((g) => !filter || g === filter)
+        .flatMap((g) => semuaItem.filter((i) => i.category === g));
 
       let teks = `🏪 **RESBOT MARKET & TOKO**\n\n💰 Money: ${userProfile.money.toLocaleString()}\n💎 Diamond: ${userProfile.diamond}\n\n`;
 
@@ -85,6 +82,7 @@ const plugin = {
           const categoryNames = {
             currency: '📦 **KATEGORI CURRENCY (Mata Uang)**',
             items: '🛒 **KATEGORI ITEMS (Barang)**',
+            mining: '⛏️ **KATEGORI MINING (Beliung, Kit Perbaikan, Bahan Tambang)**',
             animals: '🐄 **KATEGORI HEWAN TERNAK**',
           };
           teks += `\n${categoryNames[currentCategory] || `**${currentCategory.toUpperCase()}**`}\n`;
@@ -101,6 +99,8 @@ const plugin = {
         }
         if (item.key === 'diamond' && item.sell_price_money) {
           priceParts.push(`Jual: ${(item.sell_price_money || 50).toLocaleString()} 💰`);
+        } else if (MARKET_ITEMS.items[item.key]?.category === 'mining_material') {
+          priceParts.push(`Jual: ${(item.sell_price || 0).toLocaleString()} 💰`);
         } else if (item.sell_price_money) {
           priceParts.push(`Jual: ${(item.sell_price_money || 0).toLocaleString()} 💰`);
         }
@@ -113,7 +113,7 @@ const plugin = {
           teks += `${itemNumber}. ${item.emoji} *${getIndonesianItemName(item.key)}*\n   Harga: ${priceStr}\n   Ketik: \`${usedPrefix}buy ${indonesianName} [jumlah]\` atau \`${usedPrefix}buy ${indonesianName} [jumlah] diamond\`\n\n`;
         }
       });
-      teks += `\nGunakan \`${usedPrefix}buy <nama_item_indonesia> [jumlah]\` untuk membeli dengan Money.\nGunakan \`${usedPrefix}buy <nama_item_indonesia> [jumlah] diamond\` untuk membeli dengan Diamond.\nGunakan \`${usedPrefix}sell <nama_item_indonesia> [jumlah]\` untuk menjual item.\nGunakan \`${usedPrefix}market items\`, \`${usedPrefix}market animals\`, atau \`${usedPrefix}market currency\` untuk filter kategori.`;
+      teks += `\nGunakan \`${usedPrefix}buy <nama_item_indonesia> [jumlah]\` untuk membeli dengan Money.\nGunakan \`${usedPrefix}buy <nama_item_indonesia> [jumlah] diamond\` untuk membeli dengan Diamond.\nGunakan \`${usedPrefix}sell <nama_item_indonesia> [jumlah]\` untuk menjual item.\nGunakan \`${usedPrefix}market items\`, \`${usedPrefix}market mining\`, \`${usedPrefix}market animals\`, atau \`${usedPrefix}market currency\` untuk filter kategori.`;
       return m.reply(teks);
     }
 
@@ -127,6 +127,10 @@ const plugin = {
       if (!result.ok) {
         if (result.reason === 'item_not_found') return m.reply('❌ Item atau barang tersebut tidak ditemukan di market.');
         if (result.reason === 'insufficient_balance') return m.reply(`❌ Saldo tidak mencukupi! Anda butuh ${result.needed.toLocaleString()}, saldo Anda ${result.balance.toLocaleString()}.`);
+        if (result.reason === 'level_too_low') return m.reply(`❌ Level kamu belum cukup. ${namaTampil(resolvedKey)} butuh level ${result.requiredLevel}.`);
+        if (result.reason === 'already_owned') return m.reply(`❌ Kamu sudah punya *${namaTampil(result.owned)}*. Beliung hanya satu per pemain, gunakan \`${usedPrefix}upgradebeliung\` untuk naik tingkat.`);
+        if (result.reason === 'only_one') return m.reply('❌ Beliung hanya bisa dibeli 1 per pembelian.');
+        if (result.reason === 'not_purchasable') return m.reply('❌ Item ini tidak bisa dibeli dengan mata uang tersebut.');
         return m.reply(`❌ Pembelian gagal: ${result.reason}`);
       }
 
@@ -214,7 +218,7 @@ Daftar Item:
         return m.reply(`❌ Anda tidak memiliki *${getIndonesianItemName(resolvedKey)}* di inventory.\nBeli di \`${usedPrefix}market\` terlebih dahulu.`);
       }
 
-      const amount = /^\d+$/.test(rawAmount || '') ? parseInt(rawAmount, 10) : 1;
+      let amount = /^\d+$/.test(rawAmount || '') ? parseInt(rawAmount, 10) : 1;
       if (amount < 1 || amount > invItem.amount) {
         amount = Math.min(1, invItem.amount);
       }
@@ -233,7 +237,7 @@ Daftar Item:
         if (result.reason === 'item_not_found') {
           return m.reply('❌ Item tidak ditemukan.');
         }
-        return m.reply(`❌ Gagal menggunakan item: ${result.reason}`);
+        return m.reply(result.message || `❌ Gagal menggunakan item: ${result.reason}`);
       }
 
       updateQuestProgress(sender, 'use_item', amount);

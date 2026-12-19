@@ -1,4 +1,4 @@
-import { useVoucher, indonesianToKey, getIndonesianItemName, MARKET_ITEMS } from '../../lib/resbot_econ.js';
+import { useVoucher, useItem, updateQuestProgress, indonesianToKey, getIndonesianItemName, MARKET_ITEMS } from '../../lib/resbot_econ.js';
 
 const plugin = {
   command: ['pakai', 'use'],
@@ -65,9 +65,21 @@ const plugin = {
       return m.reply(teks);
     }
 
-    // Handle other "pakai" commands (existing items like potion, fertilizer, etc.)
-    // This maintains compatibility with existing use commands
-    return m.reply(`❌ Perintah tidak dikenal!\n\nGunakan:\n\`.pakai voucher [jumlah]\` - Membuka voucher hadiah\n\nUntuk item lain (pupuk, potion, dll), gunakan fitur yang sesuai di ladang/peternakan.`);
+    // Item lain (ramuan, booster XP, dll): nama bisa lebih dari satu kata, jumlah opsional di belakangnya.
+    const angka = args.findIndex((a, i) => i > 0 && /^\d+$/.test(a));
+    const nama = (angka > 0 ? args.slice(0, angka) : args).join(' ');
+    const jumlah = angka > 0 ? parseInt(args[angka], 10) : 1;
+    const kunci = indonesianToKey(nama) || nama.toLowerCase().replace(/\s+/g, '_');
+    if (!MARKET_ITEMS.items[kunci] || jumlah < 1) {
+      return m.reply(`❌ Item *${nama}* tidak ditemukan.\nContoh: \`.pakai voucher 1\`, \`.pakai ramuan xp\`, \`.pakai xp booster kecil\``);
+    }
+    const res = useItem(sender, kunci, jumlah, angka > 0 ? { animalId: args[angka + 1] } : { animalId: undefined });
+    if (!res.ok) {
+      if (res.reason === 'not_enough_items') return m.reply(`❌ ${getIndonesianItemName(kunci)} tidak cukup. Kamu punya ${res.have}, butuh ${res.need}.`);
+      return m.reply(res.message || `❌ Gagal menggunakan item: ${res.reason}`);
+    }
+    updateQuestProgress(sender, 'use_item', jumlah);
+    return m.reply(res.message);
   }
 };
 
