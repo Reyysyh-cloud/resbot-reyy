@@ -1,24 +1,24 @@
+
 import { reply } from "../../lib/utils.js";
-import config from "../../config.js";
 
 async function handle(sock, messageInfo) {
   const { m } = messageInfo;
 
-  const text = `╭「 𝙎𝘾𝙍𝙄𝙋𝙏 𝘼𝙐𝙏𝙊𝙍𝙀𝙎𝘽𝙊𝙏 」
+  const text = `╭「 𝙎𝘾𝙍𝙄𝙋𝙏 𝘼𝙐𝙏𝙊𝙍𝙀𝙎𝘽𝙊𝙏 𝙍𝙀𝙔𝙔 𝙎𝙔𝙃 」
 │
-│◧ ᴠᴇʀꜱɪᴏɴ : ${global.version}
-│◧ ᴛʏᴘᴇ ᴘʟᴜɢɪɴꜱ ᴇꜱᴍ
-│◧ ɴᴏ ᴇɴᴄ 100%
-│◧ ɴᴏ ʙᴜɢ & ɴᴏ ᴇʀʀᴏʀ 
-│◧ ʜᴀʀɢᴀ ? free
-│◧ ꜰʀᴇᴇ ᴀᴘɪᴋᴇʏ
+│◧ ᴠᴇʀꜱɪᴏɴ : 2.0
+│◧ ᴛʏᴘᴇ : ᴘʟᴜɢɪɴꜱ ᴇꜱᴍ
+│◧ ꜱᴏᴜʀᴄᴇ ᴄᴏᴅᴇ ᴛᴇʀʙᴜᴋᴀ
+│◧ ʜᴀʀɢᴀ : ꜰʀᴇᴇ
+│◧ ꜰʀᴇᴇ ᴀᴘɪ ᴋᴇʏ
 │◧ ꜰʀᴇᴇ ᴜᴘᴅᴀᴛᴇ
 │◧ ʙɪꜱᴀ ʀᴜɴ ᴅɪ ᴘᴀɴᴇʟ
+│◧ ᴅɪᴋᴇᴍʙᴀɴɢᴋᴀɴ ᴏʟᴇʜ 𝙍𝙀𝙔𝙔 𝙎𝙔𝙃
 ╰────────────────────────◧
 
-╭「 Link Download 」
-
-◧ ᴡᴇʙꜱɪᴛᴇ https://autoresbot.com/download`;
+╭「 𝘿𝙄𝙍𝙀𝘾𝙏 𝘿𝙊𝙒𝙉𝙇𝙊𝘼𝘿 」
+◧ https://github.com/Reyysyh-cloud/autoresbot-publis-beta-tes-reyy/archive/refs/heads/main.zip
+╰────────────────────────◧`;
 
   await reply(m, text);
 }
