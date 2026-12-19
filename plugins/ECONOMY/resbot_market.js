@@ -1,3 +1,4 @@
+
 import {
   getAllMarketItems, getMarketItemsByCategory, buyItem, sellItem,
   getInventory, getUserProfile, addAnimal, getAnimals, feedAnimal,
@@ -66,7 +67,7 @@ const plugin = {
 
       let teks = `🏪 **RESBOT MARKET & TOKO**\n\n💰 Money: ${userProfile.money.toLocaleString()}\n💎 Diamond: ${userProfile.diamond}\n\n`;
       teks += `📦 **KATEGORI CURRENCY (Mata Uang)**\n`;
-      items.slice(0, 20).forEach((item, index) => {
+      items.forEach((item, index) => {
         let priceStr = '';
         if (item.key === 'diamond') {
           priceStr = `Beli: ${(item.price_money || 100).toLocaleString()} 💰 | Jual: ${(item.sell_price_money || 50).toLocaleString()} 💰`;
@@ -84,7 +85,6 @@ const plugin = {
     }
 
     if (cmd === 'buy') {
-      // Format: .buy bibit padi 5 | .buy voucher 2 diamond | .buy seed_rice 3
       const { nama, jumlah: amount, diamond: useDiamond } = parseNamaJumlah(args);
       const resolvedKey = indonesianToKey(nama) || nama.replace(/\s+/g, '_');
 
@@ -97,7 +97,6 @@ const plugin = {
         return m.reply(`❌ Pembelian gagal: ${result.reason}`);
       }
 
-      // Update quest progress for buying (beli_item quest) and money collection
       updateQuestProgress(sender, 'buy', 1);
       updateQuestProgress(sender, 'money', result.totalPrice);
       if (resolvedKey === 'diamond') {
@@ -107,7 +106,6 @@ const plugin = {
     }
 
     if (cmd === 'inventory' || cmd === 'inv') {
-      // .inv @user / reply / username: lihat inventory member lain (read-only)
       if (m.mentionedJid?.[0] || m.quotedSender || args[0]) {
         const target = cariTarget({ mentionedJid: m.mentionedJid, isQuoted: { sender: m.quotedSender } }, args[0]);
         if (!target) return m.reply('❌ User tidak ditemukan. Gunakan @tag atau reply pesan user.');
@@ -129,7 +127,6 @@ Daftar Item:
         teks += `_Inventory kosong. Belanja dulu di .market_\n`;
       } else {
         inv.forEach((item, index) => {
-          // Use Indonesian display name if available, otherwise use original name
           const indonesianName = item.displayName || getIndonesianItemName(item.key);
           teks += `${index + 1}. ${item.emoji} *${indonesianName}* (x${item.amount})\n`;
         });
@@ -139,7 +136,6 @@ Daftar Item:
     }
 
     if (cmd === 'sell') {
-      // Format: .sell bibit padi 5 | .sell wortel 10 (hasil panen) | .sell voucher
       const { nama, jumlah: amount } = parseNamaJumlah(args);
       const resolvedKey = indonesianToKey(nama) || nama.replace(/\s+/g, '_');
 
@@ -207,7 +203,6 @@ Daftar Item:
 
     if (cmd === 'kasihmakan') {
       const animalId = args[0];
-      // Resolve Indonesian feed name to internal key
       const rawFeedKey = args[1] || 'animal_feed_chicken';
       const resolvedFeedKey = indonesianToKey(rawFeedKey) || rawFeedKey;
 
@@ -298,7 +293,6 @@ Daftar Item:
     }
 
     if (cmd === 'tanam') {
-      // Format: .tanam bibit padi 5 | .tanam bibit cabai 3 | .tanam seed_rice 2
       const parts = [...args];
       const amount = /^\d+$/.test(parts[parts.length - 1] || '') ? parseInt(parts.pop(), 10) : 1;
       const nama = parts.join(' ').toLowerCase();
@@ -338,7 +332,6 @@ Daftar Item:
       if (!t) return m.reply(`❌ Masukkan nama tanaman atau *all*!\n${contoh}`);
       if (t.error) return m.reply(`❌ Tanaman *${t.error}* tidak ditemukan.\n${contoh}`);
 
-      // Cara lama dengan ID lahan tetap bisa dipakai.
       if (t.id) {
         const res = siram ? waterFarm(sender, t.id) : fertilizeFarm(sender, t.id);
         if (!res.ok) {
@@ -458,9 +451,7 @@ Daftar Item:
     }
 
     if (cmd === 'info') {
-      // Handle format: .info <nama_item_indonesia> or .info <key>
       let rawKey = args[0];
-      // Resolve Indonesian name to internal key
       const resolvedKey = indonesianToKey(rawKey) || rawKey;
 
       if (!resolvedKey) return m.reply(`❌ Masukkan nama item!\nContoh: \`${usedPrefix}info bibit padi\``);
@@ -469,7 +460,6 @@ Daftar Item:
       if (!item) return m.reply('❌ Item tidak ditemukan di market.');
 
       let teks = `📦 **INFO ITEM**\n\n`;
-      // Use Indonesian display name
       const displayName = getIndonesianItemName(resolvedKey) || item.name;
       teks += `Nama: *${displayName}*\n`;
       teks += `Emoji: ${item.emoji}\n`;
