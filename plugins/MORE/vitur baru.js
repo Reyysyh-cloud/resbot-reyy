@@ -89,15 +89,15 @@ const ISI_VITUR_BARU = `*UPDATE RESBOT 1.6*
 3. .tanam <nama bibit> <jumlah> untuk menanam bibit.
    Contoh: .tanam bibit wortel 100
    Berapa pun jumlah bibit dalam satu perintah hanya memakai 1 lahan.
-4. .siram <id lahan> untuk menyiram tanaman (1 penyiram per tanaman).
-   Contoh: .siram farm_123
-5. .pupuk <id lahan> untuk memberi pupuk (1 pupuk per tanaman).
-   Contoh: .pupuk farm_123
-6. .panen <id lahan> untuk memanen tanaman. Hasil panen sebanyak jumlah tanaman.
-   Contoh: .panen farm_123
+4. .siram <nama tanaman> atau .siram all untuk menyiram (1 penyiram per tanaman).
+   Contoh: .siram padi
+5. .pupuk <nama tanaman> atau .pupuk all untuk memberi pupuk (1 pupuk per tanaman).
+   Contoh: .pupuk stroberi
+6. .panen <nama tanaman> atau .panen all untuk memanen tanaman yang sudah siap. Tidak perlu ID lahan.
+   Contoh: .panen padi
 7. .sell <nama hasil panen> <jumlah> untuk menjual hasil panen.
    Contoh: .sell padi 100
-8. .panenall untuk memanen semua tanaman yang sudah siap sekaligus.
+8. .panenall sama dengan .panen all.
 9. .jualpanenall untuk menjual seluruh hasil panen di inventory.
 10. .hapusladang all untuk menghapus semua tanaman.
     .hapusladang <nama tanaman> untuk menghapus satu jenis, contoh: .hapusladang stroberi atau .hapusladang padi.

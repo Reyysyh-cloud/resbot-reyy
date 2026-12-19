@@ -2,7 +2,7 @@ import {
   getAllMarketItems, getMarketItemsByCategory, buyItem, sellItem,
   getInventory, getUserProfile, addAnimal, getAnimals, feedAnimal,
   collectAnimalProduct, addFarm, getLandInfo, buyLand, getFarms, waterFarm, fertilizeFarm,
-  harvestFarm, harvestAll, sellAllCrops, countFarms, clearFarms, startCrafting, getCraftingQueue, collectCrafting,
+  harvestFarm, harvestAll, rawatBanyak, sellAllCrops, countFarms, clearFarms, startCrafting, getCraftingQueue, collectCrafting,
   getUserQuests, claimQuestReward, updateQuestProgress, MARKET_ITEMS,
   indonesianToKey, getIndonesianItemName, cropInfo
 } from '../../lib/resbot_econ.js';
@@ -28,6 +28,16 @@ function cariKunciBibit(teks) {
   if (!polos) return undefined;
   return [`seed_${polos}`, indonesianToKey(nama), indonesianToKey(`bibit ${polos.replace(/_/g, ' ')}`), polos]
     .find((k) => k && MARKET_ITEMS.items[k]?.category === 'seed');
+}
+
+// Target perintah ladang: nama tanaman ("padi"), "all", atau (masih didukung) ID lahan "farm_...".
+function targetLadang(args) {
+  const teks = args.join(' ').trim().toLowerCase();
+  if (!teks) return null;
+  if (/^farm_/.test(teks)) return { id: args[0] };
+  if (teks === 'all' || teks === 'semua') return { semua: true };
+  const seedKey = cariKunciBibit(teks);
+  return seedKey ? { seedKey, nama: teks } : { error: teks };
 }
 
 const plugin = {
@@ -242,14 +252,14 @@ Daftar Item:
         teks += `Daftar Tanaman:\n`;
         farms.forEach((farm, index) => {
           const statusStr = farm.status === 'ready' ? '✨ Siap panen!' : `⏳ Progres: ${farm.progress}% (Air: ${farm.waterGiven}/${farm.waterNeeded}, Pupuk: ${farm.fertilizerGiven}/${farm.fertilizerNeeded})`;
-          teks += `${index + 1}. ${farm.emoji} *${farm.name}* x${farm.quantity.toLocaleString()}\n   Status: ${statusStr}\n   ID Lahan: \`${farm.id}\`\n\n`;
+          teks += `${index + 1}. ${farm.emoji} *${farm.name}* x${farm.quantity.toLocaleString()}\n   Status: ${statusStr}\n\n`;
         });
       }
       teks += `💡 **Cara Bercocok Tanam:**\n` +
               `- Tanam bibit: \`${usedPrefix}tanam <nama_bibit> [jumlah]\` (contoh: \`${usedPrefix}tanam bibit padi 100\`). Berapa pun jumlah bibit dalam satu perintah hanya memakai 1 lahan.\n` +
-              `- Siram tanaman: \`${usedPrefix}siram <id_lahan>\` (butuh 1 penyiram per tanaman)\n` +
-              `- Beri pupuk: \`${usedPrefix}pupuk <id_lahan>\` (butuh 1 pupuk per tanaman)\n` +
-              `- Panen hasil: \`${usedPrefix}panen <id_lahan>\`\n` +
+              `- Siram: \`${usedPrefix}siram padi\` atau \`${usedPrefix}siram all\` (1 penyiram per tanaman)\n` +
+              `- Pupuk: \`${usedPrefix}pupuk padi\` atau \`${usedPrefix}pupuk all\` (1 pupuk per tanaman)\n` +
+              `- Panen: \`${usedPrefix}panen padi\` atau \`${usedPrefix}panen all\`\n` +
               `- Panen semua yang siap: \`${usedPrefix}panenall\` | Jual semua hasil panen: \`${usedPrefix}jualpanenall\`\n` +
               `- Bersihkan ladang: \`${usedPrefix}hapusladang all\` atau \`${usedPrefix}hapusladang padi\`\n` +
               `- Tambah lahan: \`${usedPrefix}belilahan\` (atau beli cangkul, +2 lahan)`;
@@ -315,69 +325,75 @@ Daftar Item:
       updateQuestProgress(sender, 'plant', amount);
       return m.reply(
         `✅ Berhasil menanam ${res.quantity.toLocaleString()} *${res.farm.name}* ${res.farm.emoji} di 1 lahan!\n` +
-        `ID Lahan: \`${res.farmId}\`\nRawat tanaman dengan \`${usedPrefix}siram\` dan \`${usedPrefix}pupuk\` agar tumbuh subur.`,
+        `Rawat dengan \`${usedPrefix}siram ${res.farm.name.replace(/^Bibit\s+/i, '').toLowerCase()}\` dan \`${usedPrefix}pupuk ${res.farm.name.replace(/^Bibit\s+/i, '').toLowerCase()}\` agar tumbuh subur.`,
       );
     }
 
-    if (cmd === 'siram') {
-      const farmId = args[0];
-      if (!farmId) return m.reply(`❌ Masukkan ID lahan!\nContoh: \`${usedPrefix}siram <id_lahan>\` (lihat ID di \`${usedPrefix}ladang\`)`);
+    if (cmd === 'siram' || cmd === 'pupuk') {
+      const siram = cmd === 'siram';
+      const jenis = siram ? 'water' : 'fertilizer';
+      const alatNama = siram ? 'penyiram' : 'pupuk';
+      const t = targetLadang(args);
+      const contoh = `Contoh: \`${usedPrefix}${cmd} padi\` atau \`${usedPrefix}${cmd} all\``;
+      if (!t) return m.reply(`❌ Masukkan nama tanaman atau *all*!\n${contoh}`);
+      if (t.error) return m.reply(`❌ Tanaman *${t.error}* tidak ditemukan.\n${contoh}`);
 
-      const res = waterFarm(sender, farmId);
-      if (!res.ok) {
-        if (res.reason === 'farm_not_found') return m.reply('❌ Lahan tidak ditemukan.');
-        if (res.reason === 'not_growing') return m.reply('❌ Tanaman sudah siap panen atau tidak sedang tumbuh.');
-        if (res.reason === 'water_sufficient') return m.reply('💧 Tanaman sudah cukup air.');
-        if (res.reason === 'no_water_tool') return m.reply(`❌ Penyiram tidak cukup. Butuh ${res.need.toLocaleString()} (1 per tanaman), Anda punya ${res.have.toLocaleString()}.`);
-        return m.reply(`❌ Gagal menyiram: ${res.reason}`);
+      // Cara lama dengan ID lahan tetap bisa dipakai.
+      if (t.id) {
+        const res = siram ? waterFarm(sender, t.id) : fertilizeFarm(sender, t.id);
+        if (!res.ok) {
+          if (res.reason === 'farm_not_found') return m.reply('❌ Lahan tidak ditemukan.');
+          if (res.reason === 'not_growing') return m.reply('❌ Tanaman sudah siap panen atau tidak sedang tumbuh.');
+          if (res.reason === 'water_sufficient') return m.reply('💧 Tanaman sudah cukup air.');
+          if (res.reason === 'fertilizer_sufficient') return m.reply('💩 Pupuk sudah cukup.');
+          if (res.have !== undefined) return m.reply(`❌ ${alatNama[0].toUpperCase() + alatNama.slice(1)} tidak cukup. Butuh ${res.need.toLocaleString()} (1 per tanaman), Anda punya ${res.have.toLocaleString()}.`);
+          return m.reply(`❌ Gagal: ${res.reason}`);
+        }
+        return m.reply(`${siram ? '💧' : '💩'} Berhasil ${siram ? 'menyiram' : 'memupuk'} ${res.quantity.toLocaleString()} tanaman. Memakai ${res.used.toLocaleString()} ${alatNama}.`);
       }
 
-      return m.reply(`💧 Berhasil menyiram ${res.quantity.toLocaleString()} tanaman (air ${res.farm.waterGiven}/${res.farm.waterNeeded}). Memakai ${res.used.toLocaleString()} penyiram.`);
+      const res = rawatBanyak(sender, jenis, t.seedKey || null);
+      const label = t.semua ? 'tanaman' : `tanaman ${cropInfo(t.seedKey.replace('seed_', ''))?.name || t.nama}`;
+      if (!res.ditemukan) return m.reply(`🌱 Tidak ada ${label} di ladang Anda.`);
+      if (!res.petak) {
+        if (res.kurang) return m.reply(`❌ ${alatNama[0].toUpperCase() + alatNama.slice(1)} tidak cukup. Butuh ${res.need.toLocaleString()} (1 per tanaman), Anda punya ${res.have.toLocaleString()}. Beli di ${usedPrefix}market.`);
+        if (res.cukup) return m.reply(`${siram ? '💧 Semua tanaman sudah cukup air.' : '💩 Semua tanaman sudah cukup pupuk.'}`);
+        return m.reply(`✨ ${label[0].toUpperCase() + label.slice(1)} sudah siap panen. Ketik \`${usedPrefix}panen ${t.semua ? 'all' : t.nama}\`.`);
+      }
+      let teks = `${siram ? '💧' : '💩'} Berhasil ${siram ? 'menyiram' : 'memupuk'} ${res.tanaman.toLocaleString()} tanaman di ${res.petak} lahan. Memakai ${res.used.toLocaleString()} ${alatNama}.`;
+      if (res.kurang) teks += `\n⚠️ ${res.kurang} lahan dilewati karena ${alatNama} tidak cukup.`;
+      if (res.cukup) teks += `\n✅ ${res.cukup} lahan sudah cukup ${siram ? 'air' : 'pupuk'}.`;
+      return m.reply(teks);
     }
 
-    if (cmd === 'pupuk') {
-      const farmId = args[0];
-      if (!farmId) return m.reply(`❌ Masukkan ID lahan!\nContoh: \`${usedPrefix}pupuk <id_lahan>\` (lihat ID di \`${usedPrefix}ladang\`)`);
+    if (cmd === 'panen' || cmd === 'panenall') {
+      const t = cmd === 'panenall' ? { semua: true } : targetLadang(args);
+      const contoh = `Contoh: \`${usedPrefix}panen padi\` atau \`${usedPrefix}panen all\``;
+      if (!t) return m.reply(`❌ Masukkan nama tanaman atau *all*!\n${contoh}`);
+      if (t.error) return m.reply(`❌ Tanaman *${t.error}* tidak ditemukan.\n${contoh}`);
 
-      const res = fertilizeFarm(sender, farmId);
-      if (!res.ok) {
-        if (res.reason === 'farm_not_found') return m.reply('❌ Lahan tidak ditemukan.');
-        if (res.reason === 'not_growing') return m.reply('❌ Tanaman sudah siap panen atau tidak sedang tumbuh.');
-        if (res.reason === 'fertilizer_sufficient') return m.reply('💩 Pupuk sudah cukup.');
-        if (res.reason === 'no_fertilizer') return m.reply(`❌ Pupuk tidak cukup. Butuh ${res.need.toLocaleString()} (1 per tanaman), Anda punya ${res.have.toLocaleString()}. Beli di ${usedPrefix}market.`);
-        return m.reply(`❌ Gagal memupuk: ${res.reason}`);
+      if (t.id) {
+        const res = harvestFarm(sender, t.id);
+        if (!res.ok) {
+          if (res.reason === 'farm_not_found') return m.reply('❌ Lahan tidak ditemukan.');
+          if (res.reason === 'not_ready') return m.reply('⏳ Tanaman belum siap dipanen. Tunggu hingga progres 100%.');
+          return m.reply(`❌ Gagal memanen: ${res.reason}`);
+        }
+        updateQuestProgress(sender, 'harvest', res.amount, { item: res.product });
+        return m.reply(`🌾 Berhasil memanen ${res.quantity.toLocaleString()} tanaman: ${res.amount.toLocaleString()}x *${namaTampil(res.product)}* (Kualitas: ${res.quality})! Hasil panen masuk ke inventory.`);
       }
 
-      return m.reply(`💩 Berhasil memupuk ${res.quantity.toLocaleString()} tanaman (pupuk ${res.farm.fertilizerGiven}/${res.farm.fertilizerNeeded}). Memakai ${res.used.toLocaleString()} pupuk.`);
-    }
-
-    if (cmd === 'panen') {
-      const farmId = args[0];
-      if (!farmId) return m.reply(`❌ Masukkan ID lahan yang ingin dipanen!\nContoh: \`${usedPrefix}panen <id_lahan>\``);
-
-      const res = harvestFarm(sender, farmId);
+      const res = harvestAll(sender, t.seedKey || null);
       if (!res.ok) {
-        if (res.reason === 'farm_not_found') return m.reply('❌ Lahan tidak ditemukan.');
-        if (res.reason === 'not_ready') return m.reply('⏳ Tanaman belum siap dipanen. Tunggu hingga progres 100%.');
-        return m.reply(`❌ Gagal memanen: ${res.reason}`);
+        if (res.reason === 'no_farms') return m.reply(t.semua ? `🌱 Ladang Anda kosong. Tanam dulu dengan \`${usedPrefix}tanam bibit padi 10\`.` : `🌱 Tidak ada tanaman *${t.nama}* di ladang Anda.`);
+        return m.reply(`⏳ Belum ada ${t.semua ? 'tanaman' : `*${t.nama}*`} yang siap panen (${res.total} lahan masih tumbuh). Cek progres di \`${usedPrefix}ladang\`.`);
       }
-
-      updateQuestProgress(sender, 'harvest', res.amount, { item: res.product });
-      return m.reply(`🌾 Berhasil memanen ${res.quantity.toLocaleString()} tanaman: ${res.amount.toLocaleString()}x *${namaTampil(res.product)}* (Kualitas: ${res.quality})! Hasil panen masuk ke inventory.\nJual dengan \`${usedPrefix}sell <nama>\`, contoh: \`${usedPrefix}sell ${namaTampil(res.product).toLowerCase()} ${res.amount}\`.`);
-    }
-
-    if (cmd === 'panenall') {
-      const res = harvestAll(sender);
-      if (!res.ok) {
-        if (res.reason === 'no_farms') return m.reply(`🌱 Ladang Anda kosong. Tanam dulu dengan \`${usedPrefix}tanam bibit padi 10\`.`);
-        return m.reply(`⏳ Belum ada tanaman yang siap panen (${res.total} lahan masih tumbuh). Cek progres di \`${usedPrefix}ladang\`.`);
-      }
-      let t = `🌾 **PANEN MASSAL BERHASIL**\n\n`;
-      for (const r of res.hasil) t += `• ${cropInfo(r.product)?.emoji || '📦'} ${namaTampil(r.product)}: ${r.amount.toLocaleString()} (${r.tanaman.toLocaleString()} tanaman, ${r.petak} lahan)\n`;
-      t += `\nTotal: ${res.totalAmount.toLocaleString()} hasil panen dari ${res.petak} lahan.`;
-      if (res.belumSiap) t += `\n⏳ ${res.belumSiap} lahan belum siap panen.`;
-      t += `\nJual semuanya dengan \`${usedPrefix}jualpanenall\`.`;
-      return m.reply(t);
+      let teks = `🌾 **PANEN BERHASIL**\n\n`;
+      for (const r of res.hasil) teks += `• ${cropInfo(r.product)?.emoji || '📦'} ${namaTampil(r.product)}: ${r.amount.toLocaleString()} (${r.tanaman.toLocaleString()} tanaman, ${r.petak} lahan)\n`;
+      teks += `\nTotal: ${res.totalAmount.toLocaleString()} hasil panen dari ${res.petak} lahan.`;
+      if (res.belumSiap) teks += `\n⏳ ${res.belumSiap} lahan belum siap panen.`;
+      teks += `\nJual semuanya dengan \`${usedPrefix}jualpanenall\`.`;
+      return m.reply(teks);
     }
 
     if (cmd === 'jualpanenall') {
