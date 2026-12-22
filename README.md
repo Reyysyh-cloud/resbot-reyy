@@ -6,7 +6,7 @@ Bot WhatsApp berbasis plugin yang ringan dan mudah dikembangkan.
 ╔═════════════════════════════════╗
 ║ 🛠️ Informasi Script
 ╠═════════════════════════════════╣
-║ 📦 Version    : 5.5.1
+║ 📦 Version    : 2.0
 ║ 🌐 Website    : autoresbot.com
 ╚═════════════════════════════════╝
 ```

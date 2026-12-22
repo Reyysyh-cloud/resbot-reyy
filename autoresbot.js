@@ -261,7 +261,7 @@ async function processMessage(sock, messageInfo) {
         return true;
       }
 
-      // ─── Mode bebas: limit seperti rilis resmi 5.5.1 (habis -> user bebas .claim) ───
+      // ─── Mode bebas: limit seperti rilis resmi 2.0 (habis -> user bebas .claim) ───
       if (!isPremiumUsers && !isOwnerUsers && plugin.limitDeduction && !isGrubPremium) {
         try {
           const dataUsers = await findUser(senderLid, 'Debug 1');

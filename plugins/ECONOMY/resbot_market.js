@@ -194,21 +194,46 @@ Daftar Item:
     }
 
     if (cmd === 'use' || cmd === 'pakai' || cmd === 'item') {
-      const rawItemName = args[0];
-      const rawAmount = args[1];
-      const animalId = args[2]; // For items that need animal ID (like potion_health)
+      // Parse item name and amount: last arg is amount if it's a number, rest is item name
+      // e.g., ".pakai xp booster kecil 1" -> itemName="xp booster kecil", amount=1
+      // e.g., ".pakai ramuan xp" -> itemName="ramuan xp", amount=1
+      let itemName = '';
+      let amount = 1;
+      let animalId = null;
 
-      if (!rawItemName) {
+      if (args.length === 0) {
+        return m.reply(`❌ Masukkan nama item yang ingin digunakan!\nContoh: \`${usedPrefix}pakai potion kesehatan\`\n   Untuk hewan: \`${usedPrefix}pakai potion kesehatan 1 <id_hewan>\``);
+      }
+
+      // Check if last arg is a number (amount)
+      const lastArg = args[args.length - 1];
+      if (/^\d+$/.test(lastArg)) {
+        amount = parseInt(lastArg, 10);
+        itemName = args.slice(0, -1).join(' ');
+      } else {
+        itemName = args.join(' ');
+      }
+
+      // For items that need animal ID (like potion_health), check if there's a second-to-last arg that's an animal ID
+      // Only if we have more than 1 arg and the second-to-last is not the amount
+      if (args.length >= 3 && /^\d+$/.test(args[args.length - 2]) && !/^\d+$/.test(args[args.length - 1])) {
+        // This case: .pakai potion kesehatan 1 <animalId>
+        animalId = args[args.length - 1];
+        itemName = args.slice(0, -2).join(' ');
+        amount = parseInt(args[args.length - 2], 10);
+      }
+
+      if (!itemName.trim()) {
         return m.reply(`❌ Masukkan nama item yang ingin digunakan!\nContoh: \`${usedPrefix}pakai potion kesehatan\`\n   Untuk hewan: \`${usedPrefix}pakai potion kesehatan 1 <id_hewan>\``);
       }
 
       // Resolve item key from Indonesian name
-      const resolvedKey = indonesianToKey(rawItemName) || rawItemName.toLowerCase().replace(/\s+/g, '_');
+      const resolvedKey = indonesianToKey(itemName.trim()) || itemName.trim().toLowerCase().replace(/\s+/g, '_');
 
       // Check if item exists in market
       const item = getMarketItem(resolvedKey);
       if (!item) {
-        return m.reply(`❌ Item *${rawItemName}* tidak ditemukan di inventory atau market.`);
+        return m.reply(`❌ Item *${itemName.trim()}* tidak ditemukan di inventory atau market.`);
       }
 
       // Check inventory
@@ -218,7 +243,6 @@ Daftar Item:
         return m.reply(`❌ Anda tidak memiliki *${getIndonesianItemName(resolvedKey)}* di inventory.\nBeli di \`${usedPrefix}market\` terlebih dahulu.`);
       }
 
-      let amount = /^\d+$/.test(rawAmount || '') ? parseInt(rawAmount, 10) : 1;
       if (amount < 1 || amount > invItem.amount) {
         amount = Math.min(1, invItem.amount);
       }
