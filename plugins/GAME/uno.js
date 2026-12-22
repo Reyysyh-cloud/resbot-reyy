@@ -31,9 +31,22 @@ const STIKER = [
   'pemenang.png', 'game_selesai.png', 'game_dimulai.png', 'draw_2.png', 'draw_4_1.png', 'draw_4_2.png',
 ];
 
+// Cari aset berdasarkan nama dasar. PNG menjadi prioritas, tetapi JPG/JPEG/WebP
+// juga diterima agar file yang dikirim atau diekstrak dengan ekstensi berbeda
+// tidak membuat kartu dianggap hilang.
+const EKSTENSI_ASET = ['.png', '.jpg', '.jpeg', '.webp'];
+
 const aset = (folder, nama) => {
   const file = path.join(DIR_ASET, folder, nama);
-  return fs.existsSync(file) ? file : null;
+  if (fs.existsSync(file)) return file;
+
+  const namaDasar = path.basename(nama, path.extname(nama));
+  for (const ekstensi of EKSTENSI_ASET) {
+    const kandidat = path.join(DIR_ASET, folder, `${namaDasar}${ekstensi}`);
+    if (fs.existsSync(kandidat)) return kandidat;
+  }
+
+  return null;
 };
 
 /** Path gambar kartu, atau null bila asetnya tidak ada. */
