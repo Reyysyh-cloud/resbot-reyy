@@ -1,5 +1,5 @@
 
-const ISI_VITUR_BARU = `*UPDATE RESBOT 2.1*
+const ISI_VITUR_BARU = `*UPDATE RESBOT 2.2*
 
 *FITUR USER (SEMUA MEMBER)*
 1. .cek untuk mengecek kualitas video.
@@ -192,9 +192,9 @@ RESBOT - MORE FEATURES COMING SOON`;
 export const TEKS_VITUR_MENU = ISI_VITUR_BARU;
 
 export const TEKS_VITUR_BARU = `*VITUR BARU*
-*Update 2.1 by Reyy Syh*
+*Update 2.2 by Reyy Syh*
 
-${ISI_VITUR_BARU.replace('*UPDATE RESBOT 2.1*\n\n', '')}`;
+${ISI_VITUR_BARU.replace('*UPDATE RESBOT 2.2*\n\n', '')}`;
 
 async function handle(sock, messageInfo) {
   const { remoteJid, message } = messageInfo;

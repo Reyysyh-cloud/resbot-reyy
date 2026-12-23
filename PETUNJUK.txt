@@ -1,0 +1,24 @@
+RESBOT AI CORE 2.2
+
+Ganti 4 file berikut di source RESBOT v2.1:
+- lib/aiChat.js
+- lib/aiFeatureCatalog.js
+- plugins/AI/ai.js
+- handle/aiAuto.js
+
+Perubahan:
+- Riwayat percakapan lebih panjang (24 pesan) dan bertahan 2 jam selama proses bot hidup.
+- Riwayat dipisah berdasarkan pengguna DAN chat/grup agar tidak tercampur.
+- Konteks pesan yang dibalas dibaca lebih lengkap.
+- AI tetap otomatis hanya saat ditag atau membalas pesan bot. Pesan biasa dan reply ke pengguna lain tidak memicu AI.
+- Pencarian fitur membaca plugin secara rekursif dan memberi bobot lebih besar pada command yang cocok.
+- .aireset menghapus riwayat pada chat tersebut.
+- AI diarahkan agar tidak mengarang command, harga, hadiah, atau kemampuan.
+
+Pemasangan:
+1. Ekstrak ZIP ini.
+2. Salin 4 file sesuai struktur folder, timpa file lama.
+3. Jangan hapus API key di config.js atau local.config.js.
+4. Restart bot.
+
+Catatan: Riwayat masih disimpan di memori proses. Riwayat akan hilang jika bot restart atau melewati batas waktu 2 jam tanpa aktivitas.

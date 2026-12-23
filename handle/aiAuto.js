@@ -78,6 +78,30 @@ async function getBotIds(sock) {
   return ids;
 }
 
+
+function extractQuotedText(value) {
+  if (!value) return '';
+  if (typeof value === 'string') return value.trim();
+  const root = value.message || value;
+  const queue = [root];
+  const seen = new Set();
+  const parts = [];
+  const keys = ['conversation', 'text', 'caption', 'body', 'displayText', 'selectedDisplayText', 'title'];
+  while (queue.length) {
+    const item = queue.shift();
+    if (!item || typeof item !== 'object' || seen.has(item)) continue;
+    seen.add(item);
+    for (const key of keys) {
+      if (typeof item[key] === 'string' && item[key].trim()) parts.push(item[key].trim());
+    }
+    for (const [key, child] of Object.entries(item)) {
+      if (key === 'contextInfo' || key === 'messageContextInfo') continue;
+      if (child && typeof child === 'object') queue.push(child);
+    }
+  }
+  return [...new Set(parts)].join('\n').slice(0, 3000);
+}
+
 async function process(sock, info) {
   const {
     remoteJid,
@@ -131,8 +155,9 @@ async function process(sock, info) {
 
     if (!ditag && !dibalas) return true;
 
-    const userId = senderLid || sender || remoteJid;
-    const processId = `${remoteJid}:${userId}`;
+    const senderId = senderLid || sender || remoteJid;
+    const userId = `${remoteJid}:${senderId}`;
+    const processId = userId;
 
     if (sedangProses.has(processId)) return true;
     sedangProses.add(processId);
@@ -149,7 +174,7 @@ async function process(sock, info) {
         .replace(/@\d{5,}/g, '')
         .trim() || 'Halo, ada yang bisa kamu bantu?';
 
-      const konteks = String(quotedMessage?.text || '').slice(0, 1500);
+      const konteks = extractQuotedText(quotedMessage) || extractQuotedText(context?.quotedMessage);
 
       const { text } = await askAI(
         userId,
