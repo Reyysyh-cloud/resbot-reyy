@@ -1,6 +1,6 @@
 RESBOT AI CORE 2.2
 
-Ganti 4 file berikut di source RESBOT v2.1:
+Ganti 4 file berikut di source RESBOT v2.2:
 - lib/aiChat.js
 - lib/aiFeatureCatalog.js
 - plugins/AI/ai.js
