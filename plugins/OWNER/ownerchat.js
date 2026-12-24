@@ -24,24 +24,32 @@ async function handle(sock, messageInfo) {
   const aktif = data.fitur?.ownerchat !== false;
 
   if (pilihan === 'off') {
-    if (!aktif) return balas('Mode Owner Chat sudah nonaktif. Bot ini akan mengabaikan chat biasa dari owner di semua grup. ✅');
+    if (!aktif) {
+      return balas('🔕 Owner Chat sudah nonaktif. Bot ini mengabaikan semua pesan owner di grup.');
+    }
     await updateGroup(SETTING_ID, { fitur: { ownerchat: false } });
     return balas(
-      '🔕 *OWNER CHAT: NONAKTIF*\n\nBot ini tidak akan membalas chat biasa dari owner di grup mana pun.\nPerintah berawalan prefix seperti *.menu* dan *.ai* tetap bisa digunakan.\n\nAktifkan kembali dengan *.ownerchat on*.'
+      `🔕 *OWNER CHAT: NONAKTIF*\n\n` +
+      `Bot ini akan mengabaikan semua pesan owner di grup, termasuk perintah seperti *.menu*, *.ping*, dan *.ai*.\n\n` +
+      `Chat pribadi owner tetap dilayani. Pengaturan ini hanya berlaku untuk bot ini.\n\n` +
+      `Aktifkan kembali melalui chat pribadi dengan *.ownerchat on*.`
     );
   }
 
   if (pilihan === 'on') {
-    if (aktif) return balas('Mode Owner Chat sudah aktif. ✅');
+    if (aktif) return balas('🔔 Owner Chat sudah aktif.');
     await updateGroup(SETTING_ID, { fitur: { ownerchat: true } });
-    return balas('🔔 *OWNER CHAT: AKTIF*\n\nBot ini kembali memproses chat biasa dari owner di grup.');
+    return balas(
+      '🔔 *OWNER CHAT: AKTIF*\\n\\nBot ini kembali memproses pesan owner di grup.'
+    );
   }
 
   return balas(
-    `⚙️ *PENGATURAN OWNER CHAT BOT INI*\nStatus: ${aktif ? 'Aktif 🟢' : 'Nonaktif 🔴'}\n\n` +
-    '• *.ownerchat on* untuk mengaktifkan balasan chat biasa owner.\n' +
-    '• *.ownerchat off* agar bot mengabaikan chat biasa owner di semua grup.\n\n' +
-    '_Pengaturan tersimpan khusus untuk bot ini. Jalankan perintah melalui chat pribadi masing-masing bot._'
+    `⚙️ *PENGATURAN OWNER CHAT BOT INI*\\n` +
+    `Status: ${aktif ? 'Aktif 🟢' : 'Nonaktif 🔴'}\\n\\n` +
+    `• *.ownerchat on* untuk mengaktifkan balasan owner di grup.\\n` +
+    `• *.ownerchat off* untuk mengabaikan semua pesan owner di grup, termasuk perintah.\\n\\n` +
+    `_Jalankan perintah ini melalui chat pribadi bot. Pengaturan tersimpan khusus untuk bot ini._`
   );
 }
 

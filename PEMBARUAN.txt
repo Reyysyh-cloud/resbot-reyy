@@ -31,3 +31,10 @@ RESBOT 2.2
 RESBOT 2.2 - FITUR TAMBAHAN
 - .ownerchat on/off: mengatur balasan chat biasa owner secara global khusus per bot. Atur lewat chat pribadi masing-masing bot. Perintah ber-prefix tetap diproses.
 - Anti kudeta tersedia melalui .antikudeta on/off. Bot perlu menjadi admin grup.
+
+
+PERBAIKAN OWNER CHAT
+- Mode OFF mengabaikan semua pesan owner di grup, termasuk command ber-prefix.
+- Chat pribadi owner tetap diproses.
+- Deteksi owner memeriksa sender LID dan nomor WhatsApp.
+- Pengaturan ON/OFF dilakukan lewat chat pribadi masing-masing bot.
