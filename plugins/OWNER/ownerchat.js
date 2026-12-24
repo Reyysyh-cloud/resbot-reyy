@@ -27,7 +27,11 @@ async function handle(sock, messageInfo) {
     if (!aktif) {
       return balas('🔕 Owner Chat sudah nonaktif. Bot ini mengabaikan semua pesan owner di grup.');
     }
-    await updateGroup(SETTING_ID, { fitur: { ownerchat: false } });
+    const berhasilSimpan = await updateGroup(SETTING_ID, { fitur: { ownerchat: false } });
+    const verifikasi = await findGroup(SETTING_ID);
+    if (!berhasilSimpan || verifikasi?.fitur?.ownerchat !== false) {
+      return balas('❌ Gagal menyimpan status Owner Chat OFF. Pengaturan belum berubah, coba lagi.');
+    }
     return balas(
       `🔕 *OWNER CHAT: NONAKTIF*\n\n` +
       `Bot ini akan mengabaikan semua pesan owner di grup, termasuk perintah seperti *.menu*, *.ping*, dan *.ai*.\n\n` +
@@ -38,7 +42,11 @@ async function handle(sock, messageInfo) {
 
   if (pilihan === 'on') {
     if (aktif) return balas('🔔 Owner Chat sudah aktif.');
-    await updateGroup(SETTING_ID, { fitur: { ownerchat: true } });
+    const berhasilSimpan = await updateGroup(SETTING_ID, { fitur: { ownerchat: true } });
+    const verifikasi = await findGroup(SETTING_ID);
+    if (!berhasilSimpan || verifikasi?.fitur?.ownerchat !== true) {
+      return balas('❌ Gagal menyimpan status Owner Chat ON. Pengaturan belum berubah, coba lagi.');
+    }
     return balas(
       '🔔 *OWNER CHAT: AKTIF*\\n\\nBot ini kembali memproses pesan owner di grup.'
     );

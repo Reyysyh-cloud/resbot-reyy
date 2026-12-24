@@ -1,0 +1,14 @@
+PERBAIKAN OWNER CHAT RESBOT 2.2
+
+Perubahan:
+1. Pemeriksaan Owner Chat OFF mengenali identitas pengirim dari sender, senderLid, participant, dan key.participant.
+2. Pesan grup juga dikenali dari remoteJid berakhiran @g.us.
+3. Status ON/OFF diverifikasi ulang setelah disimpan. Bot tidak lagi mengirim konfirmasi berhasil jika database gagal menyimpan.
+
+Cara tes:
+1. Jalankan bot utama: kirim .ownerchat on lewat chat pribadi.
+2. Jalankan bot cadangan: kirim .ownerchat off lewat chat pribadi.
+3. Di grup, kirim .ping dan .menu sebagai owner.
+4. Bot cadangan seharusnya diam. Bot utama tetap membalas.
+
+Catatan: syntax sudah diperiksa dengan node --check. Tes WhatsApp langsung belum dilakukan.

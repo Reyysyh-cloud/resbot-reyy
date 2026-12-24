@@ -103,9 +103,24 @@ async function processMessage(sock, messageInfo) {
     messageInfo;
 
   const isPremiumUsers = isPremiumUser(senderLid);
-  // Baileys dapat memberikan identitas pengirim dalam bentuk LID atau nomor WhatsApp.
-  // Periksa keduanya agar status owner konsisten di grup dan chat pribadi.
-  const isOwnerUsers = isOwner(senderLid) || isOwner(sender);
+  // Baileys dapat memberikan identitas pengirim dalam beberapa bentuk.
+  // Periksa semua identitas pengirim yang tersedia, termasuk participant.
+  const ownerCandidates = [
+    senderLid,
+    sender,
+    messageInfo.participant,
+    messageInfo.key?.participant,
+  ].filter(Boolean);
+  const isOwnerUsers = ownerCandidates.some((jid) => {
+    if (isOwner(jid)) return true;
+    const value = String(jid);
+    if (!value.includes('@')) {
+      const digits = value.replace(/\\D/g, '');
+      return digits ? isOwner(`${digits}@s.whatsapp.net`) : false;
+    }
+    return false;
+  });
+  const isGroupMessage = Boolean(isGroup || String(remoteJid || '').endsWith('@g.us'));
 
   if (String(config.mode).toLowerCase() === 'development' && !isAccGroup(remoteJid)) {
     const { isForwarded, isTagSw, isTagSwGc, type } = messageInfo;
@@ -166,7 +181,7 @@ async function processMessage(sock, messageInfo) {
     // Owner Chat: OFF berarti bot ini mengabaikan SEMUA pesan owner di grup,
     // termasuk command ber-prefix. Pengaturan ON/OFF dilakukan lewat chat pribadi.
     // Dengan begitu bot cadangan tidak ikut menjawab command owner di grup.
-    if (isGroup && isOwnerUsers) {
+    if (isGroupMessage && isOwnerUsers) {
       const pengaturanOwnerChat = await findGroup('ownerchat_global');
       if (pengaturanOwnerChat?.fitur?.ownerchat === false) {
         logTracking(`Owner Chat OFF - seluruh pesan owner di grup diabaikan: ${remoteJid}`);
