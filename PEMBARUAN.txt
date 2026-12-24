@@ -26,3 +26,8 @@ RESBOT 2.2
 - Penyempurnaan pencarian fitur berdasarkan katalog plugin.
 - Riwayat percakapan AI per pengguna.
 - AI tetap mengikuti pemicu aktif yang dikonfigurasi pada plugin.
+
+
+RESBOT 2.2 - FITUR TAMBAHAN
+- .ownerchat on/off: mengatur balasan chat biasa owner secara global khusus per bot. Atur lewat chat pribadi masing-masing bot. Perintah ber-prefix tetap diproses.
+- Anti kudeta tersedia melalui .antikudeta on/off. Bot perlu menjadi admin grup.

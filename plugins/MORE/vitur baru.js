@@ -22,6 +22,7 @@ const ISI_VITUR_BARU = `*UPDATE RESBOT 2.2*
 7. .jomok untuk menandai stiker atau foto yang lolos dari filter.
 8. .bukanjomok untuk membatalkan tanda jomok.
 9. .antikudeta untuk mengaktifkan proteksi admin grup. Khusus pembuat grup.
+10. .ownerchat on/off untuk mengatur apakah bot membalas chat biasa dari owner di grup.
 
 *GAME*
 1. .tebakblur untuk menebak gambar buram.

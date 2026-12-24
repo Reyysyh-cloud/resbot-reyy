@@ -161,6 +161,16 @@ async function processMessage(sock, messageInfo) {
 
     await ensureReady();
 
+    // Owner Chat: tiap bot bisa diatur sendiri agar bot cadangan tidak ikut membalas chat biasa owner.
+    // Command ber-prefix tetap diproses supaya owner masih bisa mengatur bot.
+    if (isGroup && isOwnerUsers && !prefix) {
+      const pengaturanOwnerChat = await findGroup('ownerchat_global');
+      if (pengaturanOwnerChat?.fitur?.ownerchat === false) {
+        logTracking(`Owner Chat - pesan biasa owner diabaikan di ${remoteJid}`);
+        return;
+      }
+    }
+
     const shouldContinue = await handler.preProcess(sock, messageInfo);
     if (!shouldContinue) {
       chatBerhenti(
