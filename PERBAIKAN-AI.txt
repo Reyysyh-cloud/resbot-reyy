@@ -1,0 +1,6 @@
+PERBAIKAN AI RESBOT 2.2
+
+- AI menjelaskan fungsi dan cara penggunaan fitur dengan bahasa sederhana.
+- AI tidak menampilkan lokasi file, folder, path, nama fungsi, atau metadata source code kecuali pengguna meminta informasi teknis.
+- Katalog internal AI tidak lagi mengirim lokasi file plugin ke model.
+- Perbaikan ini mempertahankan perbaikan Owner Chat FIX 2.
