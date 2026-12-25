@@ -1,4 +1,4 @@
-
+import { reply, style } from '../../lib/utils.js';
 const ISI_VITUR_BARU = `*KATEGORI FITUR RESBOT 2.2*
 
 🎮 *GAME & EKONOMI*
@@ -78,3 +78,14 @@ export const TEKS_VITUR_BARU = `*VITUR BARU*
 *Update 2.2 by Reyy Syh*
 
 ${ISI_VITUR_BARU}`;
+
+async function handle(sock, info) {
+  await reply(info.m, style(TEKS_VITUR_MENU));
+}
+
+export default {
+  handle,
+  Commands: ['vitur'],
+  OnlyPremium: false,
+  OnlyOwner: false,
+};
