@@ -1,0 +1,16 @@
+diff --git a/lib/resbot_econ.js b/lib/resbot_econ.js
+--- a/lib/resbot_econ.js
++++ b/lib/resbot_econ.js
+@@
+   voucher: 'voucher',
++  mysterybox: 'voucher',
++  'mystery box': 'voucher',
+   'tiket khusus': 'special_ticket',
+@@
+ const INDONESIAN_DISPLAY_MAP = {
+@@
+   diamond: 'Diamond',
++  voucher: 'Mysterybox',
+@@
+-    voucher: { name: 'Voucher', emoji: '🎁', type: 'currency', price_money: 100000, price_diamond: 20 },
++    voucher: { name: 'Mysterybox', emoji: '🎁', type: 'currency', price_money: 100000, price_diamond: 20 },

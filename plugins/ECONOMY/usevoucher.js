@@ -1,102 +1,139 @@
-import { useVoucher, useItem, updateQuestProgress, indonesianToKey, getIndonesianItemName, MARKET_ITEMS } from '../../lib/resbot_econ.js';
+import {
+  useVoucher,
+  useItem,
+  updateQuestProgress,
+  indonesianToKey,
+  getIndonesianItemName,
+  MARKET_ITEMS,
+} from '../../lib/resbot_econ.js';
 
 const plugin = {
   command: ['pakai', 'use'],
-  help: ['pakai voucher [jumlah]', 'use voucher [amount]'],
+  help: [
+    'pakai mysterybox [jumlah]',
+    'pakai voucher [jumlah] (alias lama)',
+    'pakai ramuan xp',
+    'pakai xp booster kecil',
+  ],
   tags: ['economy'],
-  run: async (m, { conn, args, text, usedPrefix }) => {
+
+  run: async (m, { args }) => {
     const sender = m.sender;
-    const cmd = args[0]?.toLowerCase();
+    const cmd = String(args[0] || '').toLowerCase().trim();
 
     if (!cmd) {
-      return m.reply(`❌ Format salah!\nContoh: \`.pakai voucher 1\` atau \`.pakai voucher 5\`\n\nGunakan \`.tas\` untuk melihat voucher yang Anda miliki.`);
+      return m.reply(
+        `❌ Format salah!\nContoh: \`.pakai mysterybox 1\` atau \`.pakai mysterybox 5\`\n\n` +
+        `Gunakan \`.tas\` untuk melihat Mysterybox yang Anda miliki.`,
+      );
     }
 
-    // Handle "pakai voucher [jumlah]"
-    if ((indonesianToKey(cmd) || cmd) === 'voucher') {
-      const count = parseInt(args[1], 10) || 1;
+    // Mysterybox memakai key internal "voucher" agar stok lama tetap aman.
+    const itemKey = indonesianToKey(cmd) || cmd;
+    if (itemKey === 'voucher') {
+      const rawCount = args[1];
+      const count = rawCount === undefined ? 1 : Number.parseInt(rawCount, 10);
 
-      if (count < 1) {
-        return m.reply('❌ Jumlah minimal 1 voucher!');
+      if (!Number.isSafeInteger(count) || count < 1) {
+        return m.reply('❌ Jumlah Mysterybox harus berupa angka minimal 1.');
       }
 
       const res = useVoucher(sender, count);
 
       if (!res.ok) {
         if (res.reason === 'insufficient_vouchers') {
-          return m.reply(`❌ Voucher tidak cukup!\nAnda punya: ${res.have} voucher\nButuh: ${res.need} voucher`);
+          return m.reply(
+            `❌ Mysterybox tidak cukup!\nAnda punya: ${Number(res.have || 0).toLocaleString('id-ID')} Mysterybox\n` +
+            `Butuh: ${Number(res.need || count).toLocaleString('id-ID')} Mysterybox`,
+          );
         }
-        return m.reply(`❌ Gagal menggunakan voucher: ${res.reason}`);
+        return m.reply(`❌ Gagal membuka Mysterybox: ${res.reason}`);
       }
 
-      // Format result message
-      let teks = `🎁 **VOUCHER BERHASIL DIGUNAKAN!**\n\n`;
-      teks += `📦 Jumlah voucher digunakan: ${res.count}\n\n`;
+      let teks = `🎁 *MYSTERYBOX BERHASIL DIBUKA!*\n\n`;
+      teks += `📦 Jumlah Mysterybox dibuka: ${Number(res.count || count).toLocaleString('id-ID')}\n\n`;
 
-      if (res.money > 0) {
-        teks += `💰 Money: +${res.money.toLocaleString()}\n`;
-      }
-      if (res.diamond > 0) {
-        teks += `💎 Diamond: +${res.diamond}\n`;
-      }
+      if (res.money > 0) teks += `💰 Money: +${Number(res.money).toLocaleString('id-ID')}\n`;
+      if (res.diamond > 0) teks += `💎 Diamond: +${Number(res.diamond).toLocaleString('id-ID')}\n`;
 
-      if (Object.keys(res.items).length > 0) {
-        teks += `\n🎒 **Item Diterima:**\n`;
-        for (const [itemKey, amount] of Object.entries(res.items)) {
-          const item = MARKET_ITEMS.items[itemKey];
-          const displayName = getIndonesianItemName(itemKey) || (item?.name || itemKey);
-          const emoji = item?.emoji || '📦';
-          teks += `${emoji} ${displayName} x${amount}\n`;
+      if (res.items && Object.keys(res.items).length > 0) {
+        teks += `\n🎒 *Item Diterima:*\n`;
+        for (const [key, amount] of Object.entries(res.items)) {
+          const item = MARKET_ITEMS.items[key];
+          const name = getIndonesianItemName(key) || item?.name || key;
+          teks += `${item?.emoji || '📦'} ${name} x${Number(amount).toLocaleString('id-ID')}\n`;
         }
       }
 
-      // Show reward details
-      teks += `\n📋 **Detail Hadiah:**\n`;
-      // Gabungkan hadiah yang sama supaya pesan tetap pendek berapa pun jumlah voucher.
-      const rekap = new Map();
-      for (const r of res.rewards) {
-        const e = rekap.get(r.name) || { emoji: r.emoji, n: 0 };
-        e.n++;
-        rekap.set(r.name, e);
+      if (Array.isArray(res.rewards) && res.rewards.length) {
+        teks += `\n📋 *Detail Hadiah:*\n`;
+        const recap = new Map();
+        for (const reward of res.rewards) {
+          const name = reward.name || 'Hadiah';
+          const current = recap.get(name) || { emoji: reward.emoji || '🎁', amount: 0 };
+          current.amount += 1;
+          recap.set(name, current);
+        }
+        for (const [name, value] of recap) {
+          teks += `${value.emoji} ${name} x${value.amount.toLocaleString('id-ID')}\n`;
+        }
       }
-      for (const [nama, { emoji, n }] of rekap) teks += `${emoji} ${nama} x${n}\n`;
 
-      teks += `\n✅ Hadiah telah otomatis masuk ke saldo/inventory Anda!`;
+      teks += `\n✅ Hadiah Mysterybox otomatis masuk ke saldo/inventory Anda!`;
       return m.reply(teks);
     }
 
-    // Item lain (ramuan, booster XP, dll): nama bisa lebih dari satu kata, jumlah opsional di belakangnya.
-    const angka = args.findIndex((a, i) => i > 0 && /^\d+$/.test(a));
-    const nama = (angka > 0 ? args.slice(0, angka) : args).join(' ');
-    const jumlah = angka > 0 ? parseInt(args[angka], 10) : 1;
-    const kunci = indonesianToKey(nama) || nama.toLowerCase().replace(/\s+/g, '_');
-    if (!MARKET_ITEMS.items[kunci] || jumlah < 1) {
-      return m.reply(`❌ Item *${nama}* tidak ditemukan.\nContoh: \`.pakai voucher 1\`, \`.pakai ramuan xp\`, \`.pakai xp booster kecil\``);
+    // Item lain tetap mendukung nama beberapa kata dan jumlah di bagian akhir.
+    const amountIndex = args.findIndex((value, index) => index > 0 && /^\d+$/.test(value));
+    const name = (amountIndex > 0 ? args.slice(0, amountIndex) : args).join(' ').trim();
+    const amount = amountIndex > 0 ? Number.parseInt(args[amountIndex], 10) : 1;
+    const key = indonesianToKey(name) || name.toLowerCase().replace(/\s+/g, '_');
+
+    if (!MARKET_ITEMS.items[key] || !Number.isSafeInteger(amount) || amount < 1) {
+      return m.reply(
+        `❌ Item *${name}* tidak ditemukan.\n` +
+        `Contoh: \`.pakai mysterybox 1\`, \`.pakai ramuan xp\`, \`.pakai xp booster kecil\``,
+      );
     }
-    const res = useItem(sender, kunci, jumlah, angka > 0 ? { animalId: args[angka + 1] } : { animalId: undefined });
+
+    const res = useItem(sender, key, amount, amountIndex > 0
+      ? { animalId: args[amountIndex + 1] }
+      : { animalId: undefined });
+
     if (!res.ok) {
-      if (res.reason === 'not_enough_items') return m.reply(`❌ ${getIndonesianItemName(kunci)} tidak cukup. Kamu punya ${res.have}, butuh ${res.need}.`);
+      if (res.reason === 'not_enough_items') {
+        return m.reply(
+          `❌ ${getIndonesianItemName(key)} tidak cukup. ` +
+          `Kamu punya ${Number(res.have || 0).toLocaleString('id-ID')}, ` +
+          `butuh ${Number(res.need || amount).toLocaleString('id-ID')}.`,
+        );
+      }
       return m.reply(res.message || `❌ Gagal menggunakan item: ${res.reason}`);
     }
-    updateQuestProgress(sender, 'use_item', jumlah);
+
+    updateQuestProgress(sender, 'use_item', amount);
     return m.reply(res.message);
-  }
+  },
 };
 
-// Adaptor: plugin ini ditulis gaya `command`/`run(m, ...)`, bot ini memanggil `Commands`/`handle(sock, messageInfo)`.
 export default {
   Commands: plugin.command,
   OnlyPremium: false,
   OnlyOwner: false,
+
   async handle(sock, messageInfo) {
     const { remoteJid, message, senderLid, prefix, command, content } = messageInfo;
     const text = String(content || '').trim();
     const m = {
       sender: senderLid,
-      reply: (teks) => sock.sendMessage(remoteJid, { text: teks }, { quoted: message }),
+      reply: (replyText) => sock.sendMessage(
+        remoteJid,
+        { text: replyText },
+        { quoted: message },
+      ),
     };
+
     return plugin.run(m, {
-      conn: sock,
       command,
       args: text ? text.split(/\s+/) : [],
       text,
