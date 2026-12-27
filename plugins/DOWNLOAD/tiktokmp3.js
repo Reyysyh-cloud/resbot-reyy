@@ -1,72 +1,127 @@
+import fs from "fs";
+import path from "path";
+import ffmpeg from "fluent-ffmpeg";
 import { tiktok } from "../../lib/scrape/tiktok.js";
-import { logCustom } from "../../lib/logger.js";
-import { extractLink, downloadToBuffer } from "../../lib/utils.js";
+import {
+  downloadToBuffer,
+  downloadQuotedMedia,
+  extractLink,
+} from "../../lib/utils.js";
 
-async function sendMessageWithQuote(sock, remoteJid, message, text) {
-  await sock.sendMessage(remoteJid, { text }, { quoted: message });
+function getQuotedText(message) {
+  const context =
+    message?.message?.extendedTextMessage?.contextInfo ||
+    message?.message?.imageMessage?.contextInfo ||
+    message?.message?.videoMessage?.contextInfo ||
+    message?.message?.documentMessage?.contextInfo;
+  const quoted = context?.quotedMessage;
+  if (!quoted) return "";
+  return [
+    quoted.conversation,
+    quoted.extendedTextMessage?.text,
+    quoted.imageMessage?.caption,
+    quoted.videoMessage?.caption,
+    quoted.documentMessage?.caption,
+  ].filter(Boolean).join("\n");
 }
 
-async function sendReaction(sock, message, reaction) {
-  return sock.sendMessage(message.key.remoteJid, {
-    react: { text: reaction, key: message.key },
+function extractTikTokLink(text) {
+  const link = extractLink(String(text || ""));
+  return link && /tiktok\.com\//i.test(link) ? link : null;
+}
+
+function convertVideoToMp3(inputPath, outputPath) {
+  return new Promise((resolve, reject) => {
+    ffmpeg(inputPath)
+      .noVideo()
+      .audioCodec("libmp3lame")
+      .audioBitrate("128k")
+      .format("mp3")
+      .on("end", resolve)
+      .on("error", reject)
+      .save(outputPath);
   });
 }
 
-function isTikTokUrl(url) {
-  return /(?:^https?:\/\/)?(?:[\w-]+\.)*tiktok\.com\//i.test(String(url || ""));
+async function sendText(sock, remoteJid, message, text) {
+  return sock.sendMessage(remoteJid, { text }, { quoted: message });
 }
 
 async function handle(sock, messageInfo) {
   const { remoteJid, message, content, prefix, command } = messageInfo;
-  const input = String(content || "").trim();
+  const text = String(content || "").trim();
+  const quotedText = getQuotedText(message);
+  const link = extractTikTokLink(text) || extractTikTokLink(quotedText);
+
+  let downloadedMedia = null;
+  let convertedFile = null;
 
   try {
-    if (!input) {
-      return sendMessageWithQuote(
-        sock, remoteJid, message,
-        `_⚠️ Format Penggunaan:_\n\n_Contoh:_ _*${prefix}${command} https://www.tiktok.com/@username/video/123456789*_`
+    await sock.sendMessage(remoteJid, {
+      react: { text: "⏳", key: message.key },
+    }).catch(() => {});
+
+    if (link) {
+      const result = await tiktok(link);
+      if (!result?.music) throw new Error("Audio TikTok tidak tersedia dari sumber downloader.");
+
+      const audioBuffer = await downloadToBuffer(result.music, "mp3", {
+        timeout: 60000,
+        retries: 3,
+      });
+      if (!audioBuffer?.length) throw new Error("File audio TikTok kosong.");
+
+      await sock.sendMessage(remoteJid, {
+        audio: audioBuffer,
+        mimetype: "audio/mpeg",
+        fileName: "tiktok.mp3",
+        ptt: false,
+      }, { quoted: message });
+    } else {
+      downloadedMedia = await downloadQuotedMedia(message);
+
+      if (!downloadedMedia || typeof downloadedMedia !== "string") {
+        return sendText(
+          sock, remoteJid, message,
+          `⚠️ Format penggunaan:\n\n1. Kirim link: ${prefix}${command} https://www.tiktok.com/...\n2. Atau balas video yang memiliki audio dengan perintah ${prefix}${command}`
+        );
+      }
+
+      const tempDir = path.join(process.cwd(), "tmp");
+      await fs.promises.mkdir(tempDir, { recursive: true });
+      convertedFile = path.join(
+        tempDir,
+        `tomp3_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.mp3`
       );
-    }
 
-    const validLink = extractLink(input);
-    if (!validLink || !isTikTokUrl(validLink)) {
-      await sendReaction(sock, message, "❗").catch(() => {});
-      return sendMessageWithQuote(sock, remoteJid, message,
-        "❌ Link tidak valid. Kirim link video TikTok yang benar.");
-    }
+      await convertVideoToMp3(downloadedMedia, convertedFile);
+      const audioBuffer = await fs.promises.readFile(convertedFile);
+      if (!audioBuffer.length) throw new Error("Hasil ekstraksi audio kosong.");
 
-    await sendReaction(sock, message, "⏳").catch(() => {});
-    const response = await tiktok(validLink);
-    if (!response?.music) {
-      throw new Error("URL audio TikTok tidak ditemukan dari layanan downloader.");
-    }
-
-    // Unduh langsung dari URL audio. Jangan gunakan forceConvertToM4a()
-    // karena fungsi itu menghasilkan path lokal, bukan URL untuk downloadToBuffer().
-    const audioBuffer = await downloadToBuffer(response.music, "mp3", {
-      timeout: 60000,
-      retries: 3,
-    });
-
-    if (!audioBuffer || !audioBuffer.length) {
-      throw new Error("File audio kosong atau gagal diunduh.");
+      await sock.sendMessage(remoteJid, {
+        audio: audioBuffer,
+        mimetype: "audio/mpeg",
+        fileName: "audio.mp3",
+        ptt: false,
+      }, { quoted: message });
     }
 
     await sock.sendMessage(remoteJid, {
-      audio: audioBuffer,
-      mimetype: "audio/mpeg",
-      fileName: "tiktok.mp3",
-      ptt: false,
-    }, { quoted: message });
-
-    await sendReaction(sock, message, "✅").catch(() => {});
+      react: { text: "✅", key: message.key },
+    }).catch(() => {});
   } catch (error) {
     console.error(`[${command || "tomp3"}]`, error);
-    logCustom("info", `${input} :: ${error?.message || error}`,
-      `ERROR-COMMAND-${command || "tomp3"}.txt`);
-    await sendReaction(sock, message, "❗").catch(() => {});
-    await sendMessageWithQuote(sock, remoteJid, message,
-      `❌ Gagal mengambil audio TikTok.\n\nDetail: ${error?.message || error}\n\nCoba lagi beberapa saat.`);
+    await sock.sendMessage(remoteJid, {
+      react: { text: "❌", key: message.key },
+    }).catch(() => {});
+    await sendText(sock, remoteJid, message,
+      `❌ Gagal membuat audio MP3.\nDetail: ${error?.message || error}`);
+  } finally {
+    for (const file of [downloadedMedia, convertedFile]) {
+      if (file && typeof file === "string") {
+        await fs.promises.unlink(file).catch(() => {});
+      }
+    }
   }
 }
 
