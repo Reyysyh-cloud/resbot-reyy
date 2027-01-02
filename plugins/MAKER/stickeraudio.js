@@ -21,6 +21,10 @@
  * "VN/audio" di atas juga mencakup file audio yang dikirim sebagai DOKUMEN
  * (mis. lagu .mp3 lewat menu File) — lihat mediaSa di lib/stickerAudioCache.js.
  *
+ * `.sa teks <tulisan>` menempelkan tulisan pada stikernya (lib/stickerTeks.js).
+ * Video tetap memakai suara aslinya (atau VN yang sengaja dipilih); TTS hanya
+ * dipakai untuk gambar/stiker, atau video yang sama sekali tidak bersuara.
+ *
  * Tanpa APIKEY semua cara tetap jalan: suara teks langsung memakai Google TTS.
  *
  * VIDEO/GIF diperlakukan seperti gambar (sumber visual), hanya saja hasilnya
@@ -49,6 +53,7 @@ import { path as ffmpegPath } from '@ffmpeg-installer/ffmpeg';
 import webpmux from 'node-webpmux';
 
 import config from '../../config.js';
+import { ambilTulisan, buatOverlayTeks, tempelTeksStiker } from '../../lib/stickerTeks.js';
 import mess from '../../strings.js';
 import { isOwner, isPremiumUser, findUser, updateUser } from '../../lib/users.js';
 import { findGroup } from '../../lib/group.js';
@@ -180,9 +185,19 @@ const metaPaket = () => ({ packname: config.sticker_packname, author: config.sti
  * 2 frame sepanjang durasi audio — tanpa ffmpeg (sharp lewat imageToWebp +
  * node-webpmux), karena ffmpeg bawaan bisa SIGSEGV di sebagian panel.
  */
-async function stikerDariGambar(imagePath, detikAudio) {
-  const hasil = await imageToWebp(fs.readFileSync(imagePath));
+async function stikerDariGambar(imagePath, detikAudio, tulisan = '') {
+  const sumber = fs.readFileSync(imagePath);
+  const hasil = tulisan
+    ? await tempelTeksStiker(sumber, tulisan, BATAS_STIKER_ANIMASI)
+    : await imageToWebp(sumber);
   const statis = Buffer.isBuffer(hasil) ? hasil : fs.readFileSync(hasil);
+
+  // Sumber animasi (mis. GIF) yang sudah diberi tulisan tidak dibungkus ulang.
+  if (tulisan) {
+    const img = new webp.Image();
+    await img.load(statis);
+    if (img.hasAnim) return { ...(await pasangPaket(statis)), isAnimated: true };
+  }
 
   let webpBuffer = statis;
   if (GAMBAR_ANIMASI) {
@@ -220,17 +235,20 @@ async function pasangPaket(webpBuffer) {
  * bot. Stiker diam diperlakukan seperti gambar (dibungkus animasi bila
  * GAMBAR_ANIMASI).
  */
-async function stikerDariStiker(stickerPath, detikAudio) {
+async function stikerDariStiker(stickerPath, detikAudio, tulisan = '') {
   const buffer = fs.readFileSync(stickerPath);
   const img = new webp.Image();
   try {
     await img.load(buffer);
   } catch {
     // Bukan webp yang bisa dibaca -> coba jalur gambar biasa.
-    return stikerDariGambar(stickerPath, detikAudio);
+    return stikerDariGambar(stickerPath, detikAudio, tulisan);
   }
-  if (img.hasAnim) return { ...(await pasangPaket(buffer)), isAnimated: true };
-  return stikerDariGambar(stickerPath, detikAudio);
+  if (img.hasAnim) {
+    const isi = tulisan ? await tempelTeksStiker(buffer, tulisan, BATAS_STIKER_ANIMASI) : buffer;
+    return { ...(await pasangPaket(isi)), isAnimated: true };
+  }
+  return stikerDariGambar(stickerPath, detikAudio, tulisan);
 }
 
 /* ------------------------------------------------------------------------
@@ -357,11 +375,15 @@ function deteksiBingkai(videoPath) {
  * @param {string} [bingkai] hasil deteksiBingkai (filter crop + koma)
  * @returns {Promise<{ buffer: Buffer, durasiVideo: number }>}
  */
-function encodeVideo(videoPath, { fps, q, durasi }, bingkai = '') {
+function encodeVideo(videoPath, { fps, q, durasi }, bingkai = '', overlay = null) {
   const out = fileSementara('webp');
   let durasiVideo = 0;
+  const filter =
+    `${bingkai || ''}crop='min(iw,ih)':'min(iw,ih)',scale=512:512,fps=${fps}`;
   return new Promise((resolve, reject) => {
-    ff(videoPath, { timeout: BATAS_ENCODE_DETIK })
+    const perintah = ff(videoPath, { timeout: BATAS_ENCODE_DETIK });
+    if (overlay) perintah.input(overlay);
+    perintah
       .on('codecData', (data) => {
         const [h = 0, m = 0, s = 0] = String(data?.duration || '0').split(':').map(Number);
         durasiVideo = h * 3600 + m * 60 + s;
@@ -387,8 +409,9 @@ function encodeVideo(videoPath, { fps, q, durasi }, bingkai = '') {
       .addOutputOptions([
         '-vcodec',
         'libwebp',
-        '-vf',
-        `${bingkai || ''}crop='min(iw,ih)':'min(iw,ih)',scale=512:512,fps=${fps},format=yuva420p`,
+        ...(overlay
+          ? ['-filter_complex', `[0:v]${filter}[v];[v][1:v]overlay=0:0,format=yuva420p`]
+          : ['-vf', `${filter},format=yuva420p`]),
         '-lossless',
         '0',
         '-q:v',
@@ -415,14 +438,14 @@ function encodeVideo(videoPath, { fps, q, durasi }, bingkai = '') {
  * @param {number} [faktor] < 1 saat mengulang karena upload ditolak (413)
  * @returns {Promise<{ webpBuffer, tmp, isAnimated, durasi: number }>}
  */
-async function stikerDariVideo(videoPath, faktor = 1) {
+async function stikerDariVideo(videoPath, faktor = 1, overlay = null) {
   const mulai = Date.now();
   const target = TARGET_STIKER * faktor;
 
   // 1. Garis hitam bawaan video, lalu sampel pendek untuk menaksir ukuran
   //    per frame + panjang video.
   const bingkai = await deteksiBingkai(videoPath);
-  const sampel = await encodeVideo(videoPath, { fps: 15, q: 50, durasi: DETIK_SAMPEL }, bingkai);
+  const sampel = await encodeVideo(videoPath, { fps: 15, q: 50, durasi: DETIK_SAMPEL }, bingkai, overlay);
   const infoSampel = await infoAnimasi(sampel.buffer);
   if (!sampel.buffer.length || !infoSampel.frames) throw new Error('Gagal mengubah video menjadi stiker.');
 
@@ -441,7 +464,7 @@ async function stikerDariVideo(videoPath, faktor = 1) {
   let terkecil = Infinity;
   for (let coba = 1; coba <= ENCODE_MAKS; coba++) {
     const p = pilihan[i];
-    const { buffer } = await encodeVideo(videoPath, p, bingkai);
+    const { buffer } = await encodeVideo(videoPath, p, bingkai, overlay);
     const info = await infoAnimasi(buffer);
     if (!buffer.length) throw new Error('Gagal mengubah video menjadi stiker.');
     terkecil = Math.min(terkecil, buffer.length);
@@ -544,6 +567,9 @@ function teksBantuan(cmd) {
     `Kirim gambar dengan caption *${cmd} halo semua*\n` +
     `atau balas gambar/stiker dengan *${cmd} halo semua*\n` +
     `_Teksnya dibacakan seperti .vn_\n\n` +
+    `*${cmd} teks <tulisan>*\n` +
+    `Membuat sound sticker dengan tulisan.\n` +
+    `_Video memakai suara aslinya; gambar membacakan tulisannya, atau memakai VN yang dipilih._\n\n` +
     `*2. Video bersuara*\n` +
     `Kirim video dengan caption *${cmd}*, atau balas video dengan *${cmd}*\n` +
     `_Video tanpa suara/GIF: tambahkan teks, mis. *${cmd} halo*_\n\n` +
@@ -592,14 +618,17 @@ const namaVisual = (jenis) =>
  *      asal suara : 'tts' | 'dibalas' | 'proto' | 'visual' (suara video itu)
  *  - { balas: '...' }  -> cukup kirim teks ini (pilihan disimpan / bantuan)
  */
-function susunRencana({ type, dibalas, teks, remoteJid, user, cmd, message }) {
+function susunRencana({ type, dibalas, teks, tulisan, remoteJid, user, cmd, message }) {
   const tersimpan = ambilPilihan(remoteJid, user);
+  // `.sa teks ...` pada video: suara video tidak boleh diganti TTS.
+  const pakaiTts = (jenis) => Boolean(teks) && !(tulisan && jenis === 'video');
+  const lanjutan = tulisan ? `${cmd} teks ${tulisan}` : cmd;
 
   // Gambar/video ber-caption .sa (media ada di pesan ini).
   if (type === 'image' || type === 'video') {
     const visual = { asal: 'langsung', jenis: type };
     if (dibalas.jenis === 'audio') return { rencana: { visual, suara: { asal: 'dibalas' } } };
-    if (teks) return { rencana: { visual, suara: { asal: 'tts' } } };
+    if (pakaiTts(type)) return { rencana: { visual, suara: { asal: 'tts' } } };
     if (tersimpan?.jenis === 'audio') {
       return { rencana: { visual, suara: { asal: 'proto', media: tersimpan } } };
     }
@@ -616,7 +645,7 @@ function susunRencana({ type, dibalas, teks, remoteJid, user, cmd, message }) {
   // Membalas stiker/gambar/video.
   if (JENIS_VISUAL.has(dibalas.jenis)) {
     const visual = { asal: 'dibalas', jenis: dibalas.jenis };
-    if (teks) return { rencana: { visual, suara: { asal: 'tts' } } };
+    if (pakaiTts(dibalas.jenis)) return { rencana: { visual, suara: { asal: 'tts' } } };
     if (tersimpan?.jenis === 'audio') {
       return { rencana: { visual, suara: { asal: 'proto', media: tersimpan } } };
     }
@@ -654,7 +683,7 @@ function susunRencana({ type, dibalas, teks, remoteJid, user, cmd, message }) {
     return {
       balas:
         `✅ VN/audio dipilih.\n\n` +
-        `Sekarang *balas stiker/gambar/video* yang mau dipakai dengan *${cmd}* ` +
+        `Sekarang *balas stiker/gambar/video* yang mau dipakai dengan *${lanjutan}* ` +
         `(dalam ${MASA_PILIHAN / 60_000} menit).\n` +
         `_Kalau VN/audio ini membalas stiker tapi stikernya tidak terbaca ` +
         `(mis. dikirim saat bot belum aktif), balas stiker itu dengan *${cmd}*._`,
@@ -797,10 +826,22 @@ async function handle(sock, messageInfo) {
     );
   }
 
+  // null = bukan `.sa teks ...` (perilaku lama).
+  const tulisan = ambilTulisan(content);
+  if (tulisan === '') {
+    return sock.sendMessage(
+      remoteJid,
+      { text: `⚠️ Tulisannya belum ada.\n\n*${cmd} teks <tulisan>*\nMembuat sound sticker dengan tulisan.` },
+      { quoted: message },
+    );
+  }
+  const teksSuara = tulisan ?? teks;
+
   const hasil = susunRencana({
     type,
     dibalas: infoDibalas(message),
-    teks,
+    teks: teksSuara,
+    tulisan,
     remoteJid,
     user,
     cmd,
@@ -855,7 +896,7 @@ async function handle(sock, messageInfo) {
     if (mode.suara.asal === 'visual') {
       audioPath = visualPath; // suara video itu sendiri
     } else if (mode.suara.asal === 'tts') {
-      audioPath = await langkah('suara TTS (.vn)', 40_000, () => suaraDariTeks(teks));
+      audioPath = await langkah('suara TTS (.vn)', 40_000, () => suaraDariTeks(teksSuara));
       sampah.push(audioPath);
     } else {
       audioPath = await langkah('unduh VN/audio', 60_000, async () =>
@@ -870,8 +911,14 @@ async function handle(sock, messageInfo) {
         audioPath,
         mode.suara.asal === 'tts' ? 'Suara TTS' : mode.suara.asal === 'visual' ? 'Video ini' : 'Audio itu',
       ),
-    ).catch((error) => {
+    ).catch(async (error) => {
       if (mode.suara.asal === 'visual' && /tidak punya suara/.test(error?.message || '')) {
+        // Video bisu/GIF + tulisan: tidak ada suara asli yang bisa diganti.
+        if (tulisan) {
+          audioPath = await langkah('suara TTS (.vn)', 40_000, () => suaraDariTeks(tulisan));
+          sampah.push(audioPath);
+          return langkah('ubah TTS ke opus', 60_000, () => ekstrakAudio(audioPath, 'Suara TTS'));
+        }
         throw new Error(
           `Video ini tidak punya suara.\nTambahkan teks, mis. *${cmd} halo semua*, ` +
             `atau kirim videonya sambil membalas VN.`,
@@ -882,6 +929,12 @@ async function handle(sock, messageInfo) {
     sampah.push(audio.file);
 
     const dariVideo = mode.visual.jenis === 'video';
+    let overlay = null;
+    if (tulisan && dariVideo) {
+      overlay = fileSementara('png');
+      sampah.push(overlay);
+      fs.writeFileSync(overlay, await buatOverlayTeks(tulisan));
+    }
     // Video: bila upload ditolak karena kebesaran (413), stiker dibuat ulang
     // SEKALI dengan target ukuran lebih kecil. Gambar/stiker tidak diulang.
     const FAKTOR_ULANG = [1, 0.7];
@@ -892,10 +945,10 @@ async function handle(sock, messageInfo) {
         dariVideo ? BATAS_STIKER_VIDEO_MS : 60_000,
         () =>
           dariVideo
-            ? stikerDariVideo(visualPath, FAKTOR_ULANG[ulang])
+            ? stikerDariVideo(visualPath, FAKTOR_ULANG[ulang], overlay)
             : mode.visual.jenis === 'sticker'
-              ? stikerDariStiker(visualPath, audio.seconds)
-              : stikerDariGambar(visualPath, audio.seconds),
+              ? stikerDariStiker(visualPath, audio.seconds, tulisan || '')
+              : stikerDariGambar(visualPath, audio.seconds, tulisan || ''),
       );
       sampah.push(stiker.tmp);
 

@@ -1,13 +1,27 @@
 import { downloadQuotedMedia, downloadMedia } from "../../lib/utils.js";
 import { sendImageAsSticker } from "../../lib/exif.js";
+import { ambilTulisan } from "../../lib/stickerTeks.js";
 import config from "../../config.js";
 import fs from "fs";
 import path from "path";
 
 async function handle(sock, messageInfo) {
-  const { remoteJid, message, type, isQuoted, prefix, command } = messageInfo;
+  const { remoteJid, message, type, isQuoted, content, prefix, command } =
+    messageInfo;
+  const panduan = `*${prefix + command} teks <tulisan>*\nMembuat stiker gambar atau video dengan tulisan.`;
 
   try {
+    const tulisan = ambilTulisan(content);
+
+    if (tulisan === "") {
+      await sock.sendMessage(
+        remoteJid,
+        { text: `⚠️ Tulisannya belum ada.\n\n${panduan}` },
+        { quoted: message }
+      );
+      return;
+    }
+
     const mediaType = isQuoted ? isQuoted.type : type;
 
     if (mediaType === "image" || mediaType === "video") {
@@ -28,14 +42,21 @@ async function handle(sock, messageInfo) {
         author: config.sticker_author,
       };
 
-      await sendImageAsSticker(sock, remoteJid, buffer, options, message);
+      await sendImageAsSticker(
+        sock,
+        remoteJid,
+        buffer,
+        options,
+        message,
+        tulisan || ""
+      );
 
       fs.unlinkSync(mediaPath);
     } else {
       await sock.sendMessage(
         remoteJid,
         {
-          text: `⚠️ _Kirim/Balas gambar dengan caption *${prefix + command}*_`,
+          text: `⚠️ _Kirim/Balas gambar atau video dengan caption *${prefix + command}*_\n\n${panduan}`,
         },
         { quoted: message }
       );
@@ -44,7 +65,11 @@ async function handle(sock, messageInfo) {
     console.error("Terjadi kesalahan saat memproses stiker:", error);
     await sock.sendMessage(
       remoteJid,
-      { text: "Maaf, terjadi kesalahan. Coba lagi nanti!" },
+      {
+        text: error?.untukUser
+          ? `⚠️ ${error.message}`
+          : "Maaf, terjadi kesalahan. Coba lagi nanti!",
+      },
       { quoted: message }
     );
   }
